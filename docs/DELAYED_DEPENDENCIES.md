@@ -29,14 +29,8 @@ An additional consensus-verification path — a second, independent classifier t
 cross-checks the GBM's decision and flags disagreement rather than silently trusting
 either signal — existed in the internal development version of this crate but is
 **not included in this release**. It depends on an n-gram/count-based language model
-component that is still being prepared for its own separate release.
-
-This is a scope reduction, not a bug fix: the primary path this crate ships —
-`guardfold`'s split-conformal admission guard, `boostfold`'s GBM as the distilled
-decision model, the determinism census, the ratchet, and the contract gate — does
-not depend on the dual-engine consensus path at all. Nothing in the shipped API
-surface references it. It will reappear as an optional feature once its own
-dependency ships independently.
+component that is still being prepared for its own separate release.It will reappear 
+as an optional feature once its own dependency ships independently.
 
 ## Why this matters for this release
 
