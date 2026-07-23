@@ -1,0 +1,73 @@
+== bench_depths @ 19cd2c0 · 2026-07-08T21:53:11+10:00 ==
+NVIDIA GeForce RTX 5080, 610.43.02
+--- depth 2048 (tmax 2304) ---
+[ours dense]
+TSGPU: q4 carrier · warm 2048 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  1299.1  (min 1282.5, max 1310.3)
+  B gpu-active  µs/token =  1287.7  (min 1274.2, max 1298.3)
+  A−B cpu overhead       =    11.4  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+[ours knot blk=64, derived cut]
+TSGPU: q4 carrier · warm 2048 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  1403.1  (min 1400.7, max 1408.0)
+  B gpu-active  µs/token =  1394.0  (min 1392.2, max 1395.9)
+  A−B cpu overhead       =     9.1  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+--- depth 8192 (tmax 8448) ---
+[ours dense]
+TSGPU: q4 carrier · warm 8192 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  1540.4  (min 1528.3, max 1550.5)
+  B gpu-active  µs/token =  1533.5  (min 1520.2, max 1540.2)
+  A−B cpu overhead       =     6.9  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+[ours knot blk=64, derived cut]
+TSGPU: q4 carrier · warm 8192 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  1444.5  (min 1436.0, max 1451.6)
+  B gpu-active  µs/token =  1434.1  (min 1426.2, max 1438.5)
+  A−B cpu overhead       =    10.4  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+--- depth 16384 (tmax 16640) ---
+[ours dense]
+TSGPU: q4 carrier · warm 16384 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  3404.0  (min 3356.5, max 3447.0)
+  B gpu-active  µs/token =  3379.4  (min 3321.1, max 3423.7)
+  A−B cpu overhead       =    24.6  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+[ours knot blk=64, derived cut]
+TSGPU: q4 carrier · warm 16384 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  1499.7  (min 1488.0, max 1509.2)
+  B gpu-active  µs/token =  1490.2  (min 1479.4, max 1493.4)
+  A−B cpu overhead       =     9.6  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+--- depth 32768 (tmax 33024) ---
+[ours dense]
+TSGPU: q4 carrier · warm 32768 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  4514.6  (min 4474.9, max 4563.0)
+  B gpu-active  µs/token =  4478.0  (min 4435.0, max 4526.3)
+  A−B cpu overhead       =    36.6  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+[ours knot blk=64, derived cut]
+TSGPU: q4 carrier · warm 32768 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  1490.4  (min 1479.7, max 1501.3)
+  B gpu-active  µs/token =  1483.6  (min 1471.4, max 1487.4)
+  A−B cpu overhead       =     6.8  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+--- depth 65536 (tmax 65792) ---
+[ours dense]
+TSGPU: q4 carrier · warm 65536 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  3782.9  (min 3772.7, max 3794.2)
+  B gpu-active  µs/token =  3776.0  (min 3763.0, max 3782.0)
+  A−B cpu overhead       =     7.0  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+[ours knot blk=64, derived cut]
+TSGPU: q4 carrier · warm 65536 · unroll 32 · 128 tok × 5 reps · period 1 ns/tick
+  A wall        µs/token =  1670.5  (min 1653.9, max 1692.8)
+  B gpu-active  µs/token =  1662.2  (min 1646.5, max 1685.3)
+  A−B cpu overhead       =     8.3  (vkQueueSubmit + vkQueueWaitIdle + scheduling)
+--- llama-bench (tg128 at depths, r=5, defaults incl. fa=auto) ---
+| model                          |       size |     params | backend    | ngl |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | --: | --------------: | -------------------: |
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CUDA       |  -1 |   tg128 @ d2048 |        829.80 ± 6.58 |
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CUDA       |  -1 |   tg128 @ d8192 |       731.91 ± 10.75 |
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CUDA       |  -1 |  tg128 @ d16384 |        663.36 ± 2.69 |
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CUDA       |  -1 |  tg128 @ d32768 |        563.84 ± 7.20 |
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CUDA       |  -1 |  tg128 @ d65536 |        447.23 ± 1.51 |
+
+build: 60bc8866b (9796)
+--- llama energy (power.draw @10Hz during single-depth tg) ---
+depth 2048: avg 141 W · "60bc8866b","9796","Intel(R) Core(TM) i9-14900KF","NVIDIA GeForce RTX 5080","CUDA","/home/socol/models/gguf/qwen05b-Q4_K_M.gguf","qwen2 1B Q4_K - Medium","391859712","494032768","2048","512","8","0x0","0","50","f16","f16","-1","0","layer","0","0","-1","auto","0.00","none","1","0","0","0","0","0","0","0","128","2048","2026-07-08T12:02:44Z","156834034","1067487","816.174589","5.556483"
+depth 8192: avg 116 W · "60bc8866b","9796","Intel(R) Core(TM) i9-14900KF","NVIDIA GeForce RTX 5080","CUDA","/home/socol/models/gguf/qwen05b-Q4_K_M.gguf","qwen2 1B Q4_K - Medium","391859712","494032768","2048","512","8","0x0","0","50","f16","f16","-1","0","layer","0","0","-1","auto","0.00","none","1","0","0","0","0","0","0","0","128","8192","2026-07-08T12:02:45Z","179890169","4048327","711.783639","15.888510"
+depth 16384: avg 141 W · "60bc8866b","9796","Intel(R) Core(TM) i9-14900KF","NVIDIA GeForce RTX 5080","CUDA","/home/socol/models/gguf/qwen05b-Q4_K_M.gguf","qwen2 1B Q4_K - Medium","391859712","494032768","2048","512","8","0x0","0","50","f16","f16","-1","0","layer","0","0","-1","auto","0.00","none","1","0","0","0","0","0","0","0","128","16384","2026-07-08T12:02:47Z","195893894","3174084","653.530358","10.683639"
+depth 32768: avg 195 W · "60bc8866b","9796","Intel(R) Core(TM) i9-14900KF","NVIDIA GeForce RTX 5080","CUDA","/home/socol/models/gguf/qwen05b-Q4_K_M.gguf","qwen2 1B Q4_K - Medium","391859712","494032768","2048","512","8","0x0","0","50","f16","f16","-1","0","layer","0","0","-1","auto","0.00","none","1","0","0","0","0","0","0","0","128","32768","2026-07-08T12:02:48Z","227830258","3182543","561.894962","7.859539"
+depth 65536: avg 255 W · "60bc8866b","9796","Intel(R) Core(TM) i9-14900KF","NVIDIA GeForce RTX 5080","CUDA","/home/socol/models/gguf/qwen05b-Q4_K_M.gguf","qwen2 1B Q4_K - Medium","391859712","494032768","2048","512","8","0x0","0","50","f16","f16","-1","0","layer","0","0","-1","auto","0.00","none","1","0","0","0","0","0","0","0","128","65536","2026-07-08T12:02:50Z","297091028","10221519","431.188925","15.023194"

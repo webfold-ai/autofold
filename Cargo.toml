@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+  "autofold",
+  "boostfold",
+  "guardfold",
+  "hashtrinity",
+  "hashtrinity/hashtrinity_derive",
+  "hashtrinity/hashtrinity_codegen",
+  "hashtrinity-crypto",
+  "modelfold",
+  "tregex",
+]
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+hashtrinity = { path = "hashtrinity" }

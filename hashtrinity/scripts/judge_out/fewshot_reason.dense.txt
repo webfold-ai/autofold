@@ -1,0 +1,1 @@
+The pump fills the tank at a rate of 40 liters per minute, so it takes 500 / 40 = 12.5 minutes to fill the tank. The leak drains 15 liters per minute, so it takes 500 / 15 = 33.33 minutes to drain the tank. Therefore, it takes 12.5 + 33.33 = 45.83

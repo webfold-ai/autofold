@@ -1,0 +1,22 @@
+{
+ "detective_key": {
+  "A": "dense",
+  "B": "sparse"
+ },
+ "distributed_insight": {
+  "A": "dense",
+  "B": "sparse"
+ },
+ "fewshot_reason": {
+  "A": "dense",
+  "B": "sparse"
+ },
+ "meek_ledgers": {
+  "A": "dense",
+  "B": "sparse"
+ },
+ "needle_vault": {
+  "A": "sparse",
+  "B": "dense"
+ }
+}

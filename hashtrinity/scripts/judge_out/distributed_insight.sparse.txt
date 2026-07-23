@@ -1,0 +1,4 @@
+- The time it takes to read a file is not a measure of its quality. It is a measure of its speed.
+- The time it takes to write a file is not a measure of its quality. It is a measure of its speed.
+- The time it takes to read a file is not a measure of its quality. It is a measure of its speed.
+- The time it takes to write a file is not a measure of its quality. It is a measure

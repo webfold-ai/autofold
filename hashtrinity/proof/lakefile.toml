@@ -1,0 +1,14 @@
+name = "hashtrinityProof"
+defaultTargets = ["HashTrinity"]
+
+# Mathlib is pinned by revision (see lake-manifest.json). The corpus uses only a
+# shallow slice of it — ZMod/BitVec/Fintype/Finset + positivity/norm_num/linarith —
+# no analysis, no measure theory. Kept rather than ported: the port would re-prove
+# ordered-field and finite-cardinality infrastructure for zero gain in shipped size.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "89d44072ff8960893f469c67f75280db4fe4023a"
+
+[[lean_lib]]
+name = "HashTrinity"
