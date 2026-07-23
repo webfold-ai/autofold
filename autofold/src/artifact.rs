@@ -6,14 +6,14 @@
 //! witnesses, GBM trees, and quantile-bin edges, nothing executable, so there is no code path for
 //! it to do anything except be read by [`crate::AutoUnit::decide`], the one fixed evaluator.
 //!
-//! The content hash is real **BLAKE3** (`hashtrinity-crypto`, bit-identical to the reference,
-//! verified against its own official test vectors) — the SAME primitive already standing behind
-//! `lore-storage`'s own content-addressed object store (`lore/lore-storage/Cargo.toml`: "Native
-//! BLAKE3 ... zero-dep outside hashtrinity ... Replaces the `blake3` crate"). An earlier pass here
-//! used `hashtrinity::Coord::coord()` (a fast, non-cryptographic avalanche mix) — fine for
-//! hashmap-slot placement, the wrong tool for an ADVERSARIAL tamper-evidence property; swapped for
-//! the real digest once `hashtrinity-crypto` turned out to already exist, rather than continuing
-//! to name that as an open gap.
+//! The content hash is **BLAKE3** via the upstream [`blake3`](https://crates.io/crates/blake3)
+//! crate (audited, widely deployed). This crate previously vendored an in-house BLAKE3
+//! implementation (`hashtrinity-crypto`) for the same job; the standalone release depends on the
+//! upstream crate instead while `hashtrinity-crypto` finishes its own independent release —
+//! see `docs/DELAYED_DEPENDENCIES.md`. An earlier pass here used `hashtrinity::Coord::coord()`
+//! (a fast, non-cryptographic avalanche mix) — fine for hashmap-slot placement, the wrong tool
+//! for an ADVERSARIAL tamper-evidence property, which is why this uses a real cryptographic
+//! digest instead.
 //!
 //! The [`Registry`] is `Song/Table.lean`'s **`set`** merge (`Table.set : V → V → V := fun new _ =>
 //! new`, "last write wins — lookup, environments, caches"), specialised to content-addressing: the
@@ -30,14 +30,12 @@
 use crate::contract::Verdict;
 use crate::{AutoUnit, DistillError};
 use hashtrinity::Table;
-use hashtrinity_crypto::to_hex;
 
-/// The content hash: real BLAKE3 (32 bytes), hex-encoded — a hex `String` is `hashtrinity::Coord`
-/// (proven, no new impl needed) and is the conventional, human-readable content-hash form (git,
-/// Lore, and this framework's own `hashtrinity-crypto::to_hex` all agree on it).
+/// The content hash: BLAKE3 (32 bytes), hex-encoded — the conventional, human-readable
+/// content-hash form (git, Lore, and this crate all agree on it).
 #[must_use]
 pub fn content_hash(bytes: &[u8]) -> String {
-    to_hex(&hashtrinity_crypto::blake3(bytes))
+    blake3::hash(bytes).to_hex().to_string()
 }
 
 /// Why [`Artifact::seal`] refused to emit — Auto's own rule, no force flag: `Fail` and
@@ -153,8 +151,8 @@ mod tests {
 
     #[test]
     fn content_hash_is_a_real_blake3_digest() {
-        // hashtrinity-crypto's blake3 is verified bit-identical to the reference in its own test
-        // suite; this just checks the wiring here (32 bytes -> 64 hex chars) is honest about it.
+        // The `blake3` crate is verified against its own official test vectors upstream; this
+        // just checks the wiring here (32 bytes -> 64 hex chars) is honest about it.
         let h = content_hash(b"hello world");
         assert_eq!(h.len(), 64, "a 32-byte BLAKE3 digest hex-encodes to 64 chars");
     }

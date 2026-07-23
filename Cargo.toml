@@ -7,9 +7,6 @@ members = [
   "hashtrinity",
   "hashtrinity/hashtrinity_derive",
   "hashtrinity/hashtrinity_codegen",
-  "hashtrinity-crypto",
-  "modelfold",
-  "tregex",
 ]
 
 [workspace.package]

@@ -1,0 +1,41 @@
+# Security Policy
+
+## Supported versions
+
+This project is pre-1.0 (`0.1.x`). Only the latest published version receives security fixes.
+There is no long-term-support branch yet.
+
+## Reporting a vulnerability
+
+**Do not open a public GitHub issue for a security vulnerability.**
+
+Report privately using one of:
+
+- GitHub: use the "Report a vulnerability" button under this repository's **Security** tab
+  (private security advisory).
+- Email: **security@twn.systems**
+
+Include, if known: the affected crate and version, a description of the issue, and a
+reproduction or proof of concept. We'll acknowledge receipt within **5 business days** and aim
+to provide an initial assessment (severity, whether it's confirmed, expected timeline) within
+**14 days**.
+
+## Disclosure
+
+We follow coordinated disclosure. Once a fix is available, we'll publish a GitHub security
+advisory and credit the reporter (unless anonymity is requested). We ask reporters to give us
+a reasonable window to ship a fix before any public disclosure.
+
+## Scope
+
+This covers the crates in this repository: `autofold`, `boostfold`, `guardfold`, `hashtrinity`
+(and its `hashtrinity_derive`/`hashtrinity_codegen` sub-crates). See
+[`THREAT_MODEL.md`](THREAT_MODEL.md) for what this crate does and does not claim to guarantee —
+several properties described there (e.g. the admission guard's coverage bound) are statistical
+guarantees under stated assumptions, not hard security boundaries, and reports that a guard can
+be tripped or admitted by an adversarial input *within its documented, honest limitations* (see
+`THREAT_MODEL.md`'s "Known limitations" section) are welcome as issues, not necessarily as
+security reports.
+
+Dependencies pulled from crates.io (e.g. `blake3`, `regex`) are out of scope here — report
+vulnerabilities in those upstream.

@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Build
+        run: cargo build --release --workspace
+      - name: Test
+        run: cargo test --release --workspace
+      - name: Clippy
+        # Not yet -D warnings: pre-existing lints in hashtrinity_derive/hashtrinity_codegen and
+        # boostfold need cleanup first (tracked separately). Runs so regressions are still visible.
+        run: cargo clippy --all-targets --workspace
+      # `cargo fmt --check` is not yet a gate here: the bundled crates predate a workspace
+      # rustfmt pass (~960 pre-existing diffs as of this release) and there's no rustfmt.toml.
+      # Tracked as follow-up work, not blocking this release.

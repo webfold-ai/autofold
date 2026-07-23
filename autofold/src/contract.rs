@@ -128,15 +128,16 @@ pub fn differential_replay_thresholded(unit: &AutoUnit, witnesses: &[Witness], m
     }
 }
 
-/// A regex-based SCOPE check — Auto's own closed-set `regex` contract property, restood with
-/// `tregex` (this session's own zero-dependency, streaming-law regex engine — already built,
-/// already tested, reused here rather than pulling in the `regex` crate or hand-rolling a
-/// matcher, per Axiom XVII): every witness recorded under `class` must match `pattern`, catching
-/// a witness that doesn't actually belong to the domain it was recorded under — a real check on
-/// the recorded DATA's shape, not just the model's replay behavior.
+/// A regex-based SCOPE check — Auto's own closed-set `regex` contract property, backed by the
+/// upstream [`regex`](https://crates.io/crates/regex) crate: every witness recorded under `class`
+/// must match `pattern`, catching a witness that doesn't actually belong to the domain it was
+/// recorded under — a real check on the recorded DATA's shape, not just the model's replay
+/// behavior. This crate previously used an in-house engine (`tregex`) for this; the standalone
+/// release depends on the upstream crate instead while `tregex` finishes its own independent
+/// release — see `docs/DELAYED_DEPENDENCIES.md`.
 #[must_use]
 pub fn regex_scope_check(witnesses: &[Witness], class: usize, pattern: &str) -> Verdict {
-    let re = match tregex::Regex::new(pattern) {
+    let re = match regex::Regex::new(pattern) {
         Ok(r) => r,
         Err(e) => return Verdict::Inconclusive { reason: format!("invalid regex pattern {pattern:?}: {e}") },
     };
@@ -147,7 +148,7 @@ pub fn regex_scope_check(witnesses: &[Witness], class: usize, pattern: &str) -> 
             continue;
         }
         checked += 1;
-        if !re.is_match(w.text.as_bytes()) {
+        if !re.is_match(&w.text) {
             reasons.push(format!("{:?}: class {class} witness doesn't match scope pattern {pattern:?}", w.text));
         }
     }
@@ -162,7 +163,7 @@ pub fn regex_scope_check(witnesses: &[Witness], class: usize, pattern: &str) -> 
 
 /// The declared checks an emitted [`AutoUnit`] must clear — Auto's own TOML contract, narrowed to
 /// what this crate can actually verify: differential agreement, holdout generalization, and a
-/// per-class regex scope check (`tregex`-backed). Auto's richer property language beyond regex
+/// per-class regex scope check (`regex`-backed). Auto's richer property language beyond regex
 /// (`len_range`/`num_range`/`json_has_keys`/`one_of`) stays a real, named, unbuilt gap rather than
 /// a half-implementation.
 #[derive(Clone, Debug, Default)]
@@ -173,7 +174,7 @@ pub struct Contract {
     /// Minimum acceptable holdout-generalization accuracy, as measured by
     /// [`crate::AutoUnit::holdout_accuracy`]. `0.0` disables this check.
     pub min_holdout_accuracy: f64,
-    /// Per-class scope patterns: `(class, tregex pattern)` every witness of that class must
+    /// Per-class scope patterns: `(class, regex pattern)` every witness of that class must
     /// match. Empty disables this check.
     pub scope_patterns: Vec<(usize, String)>,
 }

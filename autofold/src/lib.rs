@@ -35,13 +35,10 @@ use guardfold::{fnv1a32, Guard, Sketch};
 
 pub mod artifact;
 pub mod contract;
-pub mod dual;
 pub mod ledger;
 pub mod ratchet;
 pub mod synth;
 pub mod trace;
-
-pub use dual::{ConsensusVerdict, DualConfig, DualEngine, OrderReaders};
 
 /// One recorded observation: the request/response text and which of `n_classes` outcomes the
 /// reference (an LLM call, a human reaction, whatever recorded it) resolved to — Auto's

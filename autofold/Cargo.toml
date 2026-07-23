@@ -11,21 +11,11 @@ categories = ["algorithms"]
 guardfold = { path = "../guardfold" }
 boostfold = { path = "../boostfold" }
 hashtrinity.workspace = true
-modelfold = { path = "../modelfold" }
-# Path adjusted from `../../tregex` (the boostfold-wt worktree's relative path to the standalone
-# ~/projects/tregex) to `../tregex` (this workspace's own tregex member) when this crate was
-# copied into the `fold` workspace -- `fold` already has its own `tregex` member (same
-# name+version, 0.1.0); referencing the external standalone one instead would be exactly the
-# same-name-same-version-different-path lockfile collision the hashtrinity-crypto comment below
-# already names, just for tregex instead.
-tregex = { path = "../tregex" }
-# Real BLAKE3 (bit-identical to the reference, verified against its official test vectors),
-# already standing behind lore-storage's own content-addressed object store — the same primitive
-# for the same job (tamper-evident content addressing), not a second implementation of it. A
-# sibling in THIS workspace (not `../../fold/hashtrinity-crypto`, which would drag in fold's own
-# hashtrinity copy alongside this workspace's — two same-name-same-version packages at different
-# paths, an unresolvable lockfile collision across the two worktrees of the same repo).
-hashtrinity-crypto = { path = "../hashtrinity-crypto" }
+# `hashtrinity-crypto` (BLAKE3) and `tregex` (regex engine) are this project's own crates, but
+# their independent releases are still in preparation -- see docs/DELAYED_DEPENDENCIES.md. Using
+# the upstream, widely-audited crates.io equivalents here in the meantime.
+blake3 = "1"
+regex = "1"
 
 [dev-dependencies]
 serde_json = "1"
