@@ -3,7 +3,7 @@ name = "autofold"
 version = "0.1.0"
 edition = "2021"
 description = "Auto (RightNow-AI/auto, 'Auto: The AGI Compiler', arxiv:2607.04542) restood in the fold ecosystem: record -> guardfold's split-conformal admission -> boostfold's GBM as the distilled fast-path model, offloading the LLM's routing/classification responsibility to a GBM instead of a sklearn decision tree or a per-request LLM judge call."
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 keywords = ["agent", "compiler", "gbm", "distillation", "conformal"]
 categories = ["algorithms"]
 
