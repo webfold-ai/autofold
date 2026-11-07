@@ -207,4 +207,4 @@ by-construction-bounded probe indexing, and "the value is initialized iff `coord
 
 ## License
 
-MIT OR Apache-2.0.
+Apache-2.0.

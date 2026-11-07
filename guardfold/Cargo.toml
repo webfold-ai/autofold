@@ -3,7 +3,7 @@ name = "guardfold"
 version = "0.1.0"
 edition = "2021"
 description = "Split-conformal admission guard — a distribution-free (exchangeability-conditional) coverage test deciding whether a new input is close enough to a witnessed set to trust a compiled fast-path, restood from RightNow-AI/auto's ADR-0007/ADR-0014 conformal guard as its own primitive."
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 keywords = ["conformal-prediction", "guard", "distillation", "agent", "compiler"]
 categories = ["algorithms"]
 

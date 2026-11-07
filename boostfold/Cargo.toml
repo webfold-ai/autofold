@@ -3,7 +3,7 @@ name = "boostfold"
 version = "0.1.0"
 edition = "2024"
 description = "The gradient-boosting leaf/split primitive as one x = B/U fold — the generalization of CatBoost/XGBoost/LightGBM's leaf-value Newton step (-Σgrad/(Σhess+λ)), all three byte-identical, all three a hand-rolled special case of TrainingCollapse.scalarNewtonHead. Standing on the shared hashtrinity table, not a new histogram."
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 keywords = ["gradient-boosting", "trees", "histogram", "trinity", "fold"]
 categories = ["algorithms", "data-structures"]
 
