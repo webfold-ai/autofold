@@ -85,11 +85,6 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Maintainers are listed in
 
 Licensed under [Apache-2.0](LICENSE).
 
-## Release
-
-Released by **TWN Systems** (Clay Townsend, Liam Lloyd) and **SanguineHost**
-(Lucas Rose-Winters), through the **Ptyktos** venture.
-
 <!-- webfold-release:start -->
 ## What this is
 
@@ -111,18 +106,6 @@ The MLCommons atlas, the fleet benchmark, and the pre-print's tables are reprodu
 `webfold-ai/peregrine` package (private during the release window): one setup script, one test runner,
 and a setup guide that names the dataset, the hardware tiers, and the expected values per tier.
 Numbers quoted here are measured outputs of merged `main` commits, not projections.
-
-## Upstream and attribution
-
-A standalone extraction from the **fold monorepo** (Ptyktos, Apache-2.0) — the upstream
-authors are credited in `LICENSE`/`NOTICE`.
-
-## Authors and attribution
-
-- **Lucas 'Paperboy' Rose-Winters** — creator of `apeiron` and the machine-proof framework whose closed-form state this crate exports; his work inspired and underpins this crate.
-- **Clay Townsend** and **Liam Lloyd** — core of the pre-print and of the benchmark narrative.
-- **Webfold AI** (Launceston, Tasmania, Australia) — platform integration, production services,
-  release engineering, and the business framing.
 
 ## License
 
