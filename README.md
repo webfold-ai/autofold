@@ -85,6 +85,9 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Maintainers are listed in
 
 Licensed under [Apache-2.0](LICENSE).
 
+See `LICENSE` in this repository. Third-party datasets and models keep their own terms; the
+reproduction guide names each one and where its licence applies.
+
 <!-- webfold-release:start -->
 ## What this is
 
@@ -106,11 +109,6 @@ The MLCommons atlas, the fleet benchmark, and the pre-print's tables are reprodu
 `webfold-ai/peregrine` package (private during the release window): one setup script, one test runner,
 and a setup guide that names the dataset, the hardware tiers, and the expected values per tier.
 Numbers quoted here are measured outputs of merged `main` commits, not projections.
-
-## License
-
-See `LICENSE` in this repository. Third-party datasets and models keep their own terms; the
-reproduction guide names each one and where its licence applies.
 
 ## Part of
 
