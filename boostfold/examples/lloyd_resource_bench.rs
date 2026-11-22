@@ -1,7 +1,7 @@
 //! Real resource measurement via the Lloyd codebook (boostfold::quant::fit, Song.BoostKernel's
 //! δS=0 fixed point) — NOT bf16, NOT tern3. Logic ported verbatim from lorelake::checkpoint
 //! (parse_header/read_values/compress_tensor/the hand-rolled safetensors-header JSON reader);
-//! copied rather than depended-on so this avoids lorelake's sangdb->bedrock dependency chain,
+//! copied rather than depended-on so this avoids lorelake's iotadb->bedrock dependency chain,
 //! which this box doesn't have synced. Handles both single-file and sharded (index.json) models.
 //!
 //!   cargo run --release --example lloyd_resource_bench -- <model_dir> [k]
