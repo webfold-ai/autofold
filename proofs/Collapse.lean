@@ -140,7 +140,7 @@ theorem foldKey_is_streamFold {κ : Type} [AddCommMonoid κ] (c : δ → κ) (xs
 -- fused contribution `c ∘ cb` over the STORED indices, and the intermediate N-length decoded column
 -- is never built (deforestation) — the codebook collapses into a per-key precompute (K entries).
 --
--- Because `foldKey` IS the query group-by (SangDb.state_is_fold) AND the ML training normal
+-- Because `foldKey` IS the query group-by (Iotadb.state_is_fold) AND the ML training normal
 -- equations (TrainingCollapse.normal_equations_are_foldKey), a SINGLE fusion law removes the decode
 -- for BOTH stages: storage → query and storage → training run directly on the one stored
 -- representation, zero re-encoding between them. This is the operational content of

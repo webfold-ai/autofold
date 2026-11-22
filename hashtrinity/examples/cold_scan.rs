@@ -1,4 +1,4 @@
-//! Cold-scan GROUP BY — the one metric sangdb loses (single-thread, no SIMD) vs DuckDB/ClickHouse.
+//! Cold-scan GROUP BY — the one metric iotadb loses (single-thread, no SIMD) vs DuckDB/ClickHouse.
 //! This isolates the two winning levers on the SAME data, no external engine:
 //!   (1) coordinate group-by (`acc[region] += val`, NO hash) vs a hash group-by (the incumbent's
 //!       per-tuple cost) — the structural margin;
