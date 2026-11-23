@@ -45,7 +45,7 @@ control write access to the registry's storage layer themselves; this crate does
 
 ### 3. The admission guard is a statistical coverage bound, not an anomaly detector
 
-`guardfold::Guard` is split-conformal: *if* a future input is exchangeable with the witness set,
+`guardfold::guard::Guard` is split-conformal: *if* a future input is exchangeable with the witness set,
 it is admitted with probability ≥ `1 - alpha`. Read precisely:
 
 - **There is no coverage bound for out-of-distribution traffic**, and none is claimed. An input

@@ -1,6 +1,0 @@
-
-# local benchmark corpora (generated from C4 / repo source / f32 tensors)
-code8.txt
-prose8.txt
-weights8.f32
-*.f32

@@ -31,7 +31,7 @@
 //! already vouch for.
 
 use boostfold::{apply_quantile_edges, bin_dataset_parallel, fit_quantile_edges, train_gbm, GbmModel, Loss};
-use guardfold::{fnv1a32, Guard, Sketch};
+use guardfold::guard::{fnv1a32, Guard, Sketch};
 
 pub mod artifact;
 pub mod contract;

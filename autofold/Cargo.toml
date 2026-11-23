@@ -8,9 +8,9 @@ keywords = ["agent", "compiler", "gbm", "distillation", "conformal"]
 categories = ["algorithms"]
 
 [dependencies]
-guardfold = { path = "../guardfold" }
+guardfold.workspace = true
 boostfold = { path = "../boostfold" }
-hashtrinity.workspace = true
+apeiron.workspace = true
 # `hashtrinity-crypto` (BLAKE3) and `tregex` (regex engine) are this project's own crates, but
 # their independent releases are still in preparation -- see docs/DELAYED_DEPENDENCIES.md. Using
 # the upstream, widely-audited crates.io equivalents here in the meantime.
