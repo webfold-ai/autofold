@@ -1,1 +1,0 @@
-The pump fills the tank at a rate of 40 liters per minute, so in 1 minute, it fills 40 liters. Over 10 minutes, the pump fills 40 liters/minute * 10 minutes = 400 liters. The tank is 500 liters, so after 10 minutes, the tank is filled with 500 liters - 400 liters = 100 liters. The

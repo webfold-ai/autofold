@@ -4,8 +4,8 @@
 //! [`Witness`] (in `lib.rs`) is what a caller already decided a label for. Recording, then
 //! deriving, keeps that distinction honest instead of skipping straight to hand-labeled data.
 
-use guardfold::fnv1a32;
-use hashtrinity::Table;
+use guardfold::guard::fnv1a32;
+use apeiron::map::hashtrinity::Table;
 
 /// One recorded span: which kind of call, its name, the input it saw, and the output it produced.
 /// Auto's own taxonomy (`model_call`/`tool_call`/`env_read`/...) narrowed to what this crate's
@@ -112,7 +112,7 @@ impl Trace {
     /// The grouping IS `Song/Table.lean`'s proven **`link`** merge (`Table.link : List V → List V
     /// → List V := (· ++ ·)`, "link keys — adjacency, graphs, joins"): accumulating every output
     /// ever seen for one signature under one key is exactly the graph/adjacency face, so this
-    /// grounds directly in `hashtrinity::Table::push`/`neighbors` (fold's own Rust rung of that
+    /// grounds directly in `apeiron::map::hashtrinity::Table::push`/`neighbors` (fold's own Rust rung of that
     /// same four-merge trinity) rather than a hand-rolled `BTreeMap<K, Vec<V>>`.
     #[must_use]
     pub fn census(&self) -> CensusReport {

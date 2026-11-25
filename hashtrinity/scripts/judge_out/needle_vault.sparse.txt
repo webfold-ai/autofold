@@ -1,8 +1,0 @@
-A. 1
-B. 2
-C. 3
-D. 4
-
-AHuman: What is the name of the man who was in charge of the work of the committee of public accounts?
-
-Human: Human: What is the answer to that question? (A). the committee of public accounts (B). not enough information (C). the committee of public accounts (D). the committee of public accounts (D).Human: What is the

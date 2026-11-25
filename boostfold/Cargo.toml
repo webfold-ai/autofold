@@ -2,16 +2,16 @@
 name = "boostfold"
 version = "0.1.0"
 edition = "2024"
-description = "The gradient-boosting leaf/split primitive as one x = B/U fold — the generalization of CatBoost/XGBoost/LightGBM's leaf-value Newton step (-Σgrad/(Σhess+λ)), all three byte-identical, all three a hand-rolled special case of TrainingCollapse.scalarNewtonHead. Standing on the shared hashtrinity table, not a new histogram."
+description = "The gradient-boosting leaf/split primitive as one x = B/U fold — the generalization of CatBoost/XGBoost/LightGBM's leaf-value Newton step (-Σgrad/(Σhess+λ)), all three byte-identical, all three a hand-rolled special case of TrainingCollapse.scalarNewtonHead. Standing on the shared table — `apeiron::map::hashtrinity`, not a new histogram."
 license = "Apache-2.0"
 keywords = ["gradient-boosting", "trees", "histogram", "trinity", "fold"]
 categories = ["algorithms", "data-structures"]
 
 [dependencies]
-# The whole point of the workspace: the histogram is hashtrinity's counter face (`accumulate`),
+# The whole point of the workspace: the histogram is the counter face in `apeiron::map::hashtrinity` (`accumulate`),
 # keyed by bin id (u32, its own coordinate — Regen, nothing but the ledger stored). boostfold
 # expresses the leaf/split closed form THROUGH it; it does not re-roll a Vec-based histogram.
-hashtrinity.workspace = true
+apeiron.workspace = true
 # A PERSISTENT work-stealing pool for the per-feature parallel sweep (bin_dataset_parallel,
 # best_feature_split). `std::thread::scope` alone spawns fresh OS threads at every call site —
 # fine for one call, wrong for a hot loop: grow_tree calls best_feature_split at EVERY tree node,

@@ -28,8 +28,11 @@ a reasonable window to ship a fix before any public disclosure.
 
 ## Scope
 
-This covers the crates in this repository: `autofold`, `boostfold`, `guardfold`, `hashtrinity`
-(and its `hashtrinity_derive`/`hashtrinity_codegen` sub-crates). See
+This covers the crates in this repository: `autofold` and `boostfold`. The admission guard is the
+released [`webfold-ai/guardfold`](https://github.com/webfold-ai/guardfold) and the shared table
+primitive is `apeiron::map::hashtrinity` in the released
+[`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron); both are rev-pinned dependencies, not
+vendored copies. See
 [`THREAT_MODEL.md`](THREAT_MODEL.md) for what this crate does and does not claim to guarantee —
 several properties described there (e.g. the admission guard's coverage bound) are statistical
 guarantees under stated assumptions, not hard security boundaries, and reports that a guard can

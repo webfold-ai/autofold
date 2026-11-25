@@ -10,7 +10,7 @@
 //! crate (audited, widely deployed). This crate previously vendored an in-house BLAKE3
 //! implementation (`hashtrinity-crypto`) for the same job; the standalone release depends on the
 //! upstream crate instead while `hashtrinity-crypto` finishes its own independent release —
-//! see `docs/DELAYED_DEPENDENCIES.md`. An earlier pass here used `hashtrinity::Coord::coord()`
+//! see `docs/DELAYED_DEPENDENCIES.md`. An earlier pass here used `the archived `Ptyktos/hashtrinity` `Coord::coord()``
 //! (a fast, non-cryptographic avalanche mix) — fine for hashmap-slot placement, the wrong tool
 //! for an ADVERSARIAL tamper-evidence property, which is why this uses a real cryptographic
 //! digest instead.
@@ -29,7 +29,7 @@
 
 use crate::contract::Verdict;
 use crate::{AutoUnit, DistillError};
-use hashtrinity::Table;
+use apeiron::map::hashtrinity::Table;
 
 /// The content hash: BLAKE3 (32 bytes), hex-encoded — the conventional, human-readable
 /// content-hash form (git, Lore, and this crate all agree on it).
@@ -81,7 +81,7 @@ impl Artifact {
     }
 }
 
-/// A content-addressed artifact store — `hashtrinity::Table`'s `put`/`get` (`Song/Table.lean`'s
+/// A content-addressed artifact store — `apeiron::map::hashtrinity::Table`'s `put`/`get` (`Song/Table.lean`'s
 /// `set` merge), keyed by the artifact's own BLAKE3 content hash.
 #[derive(Default)]
 pub struct Registry {

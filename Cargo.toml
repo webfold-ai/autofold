@@ -3,10 +3,6 @@ resolver = "2"
 members = [
   "autofold",
   "boostfold",
-  "guardfold",
-  "hashtrinity",
-  "hashtrinity/hashtrinity_derive",
-  "hashtrinity/hashtrinity_codegen",
 ]
 
 [workspace.package]
@@ -14,4 +10,5 @@ edition = "2021"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-hashtrinity = { path = "hashtrinity" }
+apeiron = { git = "https://github.com/webfold-ai/apeiron", rev = "85b404b8dc89903c5c588a2cd1d10bfa5b9e64bc" }
+guardfold = { git = "https://github.com/webfold-ai/guardfold", rev = "1c40b98fd1cceae7b94696feb56eda70c29ee365" }
