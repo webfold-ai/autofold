@@ -1,0 +1,5 @@
+# configuration for https://release-plz.dev
+
+[workspace]
+# Publish only when a release PR is merged, never on an ordinary push to main.
+release_always = false

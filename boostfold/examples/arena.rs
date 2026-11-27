@@ -127,7 +127,11 @@ fn run(name: &str, d: &Dataset, n_rounds: u32, max_depth: u32, lambda: f64, lr: 
 fn main() {
     let dir = std::env::args()
         .nth(1)
-        .unwrap_or_else(|| "/home/ctown-admin/s3bench/tabfm/arena_data".to_string());
+        .or_else(|| std::env::var("ARENA_DATA_DIR").ok())
+        .unwrap_or_else(|| {
+            eprintln!("usage: pass the arena data directory as argument 1, or set ARENA_DATA_DIR");
+            std::process::exit(2);
+        });
     let n_rounds: u32 = std::env::args().nth(2).and_then(|s| s.parse().ok()).unwrap_or(100);
     let max_depth: u32 = std::env::args().nth(3).and_then(|s| s.parse().ok()).unwrap_or(3);
     let lambda: f64 = std::env::args().nth(4).and_then(|s| s.parse().ok()).unwrap_or(1.0);

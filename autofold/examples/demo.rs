@@ -29,12 +29,10 @@ fn load_tsv(path: &str) -> Vec<(usize, String)> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let train_path = args.get(1).cloned().unwrap_or_else(|| {
-        "/tmp/claude-1000/-home-ctown-projects-sanguine-refound-s/d1948982-63d2-4826-9218-04864b7dc1d5/scratchpad/witnesses_train.tsv".into()
-    });
-    let test_path = args.get(2).cloned().unwrap_or_else(|| {
-        "/tmp/claude-1000/-home-ctown-projects-sanguine-refound-s/d1948982-63d2-4826-9218-04864b7dc1d5/scratchpad/witnesses_test.tsv".into()
-    });
+    let (Some(train_path), Some(test_path)) = (args.get(1).cloned(), args.get(2).cloned()) else {
+        eprintln!("usage: demo <witnesses_train.tsv> <witnesses_test.tsv>");
+        std::process::exit(2);
+    };
 
     println!("=== autofold on REAL data: predicting AGENTS_DRIFT from assistant response text ===\n");
 

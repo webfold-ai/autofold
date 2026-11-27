@@ -22,8 +22,10 @@ fn load(p: &str) -> (usize, usize, Vec<u8>, Vec<f64>) {
 
 fn main() {
     let base = std::env::args().nth(1).unwrap_or_else(|| "fine".into());
-    let tr = format!("/home/ctown-admin/s3bench/fb_train_{base}.bin");
-    let te = format!("/home/ctown-admin/s3bench/fb_test_{base}.bin");
+    // Directory holding fb_train_<base>.bin and fb_test_<base>.bin; CLICKBENCH_DIR, default the current directory.
+    let dir = std::env::var("CLICKBENCH_DIR").unwrap_or_else(|_| ".".into());
+    let tr = format!("{dir}/fb_train_{base}.bin");
+    let te = format!("{dir}/fb_test_{base}.bin");
     let (n, f, bins, y) = load(&tr);
     let (ne, _, binse, ye) = load(&te);
     // column-major bins for train_gbm

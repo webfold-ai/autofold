@@ -1,6 +1,6 @@
 # Maintainers
 
-This project is maintained jointly by TWN Systems and SanguineHost, through the Ptyktos venture.
+This project is maintained jointly by TWN Systems and SanguineHost.
 
 | Name | GitHub | Organization | Role |
 |---|---|---|---|

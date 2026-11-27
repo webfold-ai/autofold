@@ -19,7 +19,7 @@ Both read the exact same fixture (`examples/gpu_infer_dump.rs` writes it): a fla
 `tree_offset.bin`), the row-major pre-binned feature matrix (`row_bins.bin`), and the CPU reference
 predictions (`cpu_preds.bin`) to check against.
 
-## Measured (2026-07-05, `ctown-admin@10.0.63.43`, NVIDIA RTX 3060), 20,000 rows × 30 trees, 2,944 nodes, 1,018 rows genuinely missing on feature 0
+## Measured (2026-07-05, a lab machine with an NVIDIA RTX 3060), 20,000 rows × 30 trees, 2,944 nodes, 1,018 rows genuinely missing on feature 0
 
 | path | toolchain | time | vs. CPU reference |
 |---|---|---|---|

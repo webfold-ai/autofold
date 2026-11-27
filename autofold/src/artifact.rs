@@ -10,7 +10,7 @@
 //! crate (audited, widely deployed). This crate previously vendored an in-house BLAKE3
 //! implementation (`hashtrinity-crypto`) for the same job; the standalone release depends on the
 //! upstream crate instead while `hashtrinity-crypto` finishes its own independent release —
-//! see `docs/DELAYED_DEPENDENCIES.md`. An earlier pass here used `the archived `Ptyktos/hashtrinity` `Coord::coord()``
+//! see `docs/DELAYED_DEPENDENCIES.md`. An earlier pass here used `the archived `hashtrinity` `Coord::coord()``
 //! (a fast, non-cryptographic avalanche mix) — fine for hashmap-slot placement, the wrong tool
 //! for an ADVERSARIAL tamper-evidence property, which is why this uses a real cryptographic
 //! digest instead.
