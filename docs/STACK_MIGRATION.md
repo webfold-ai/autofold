@@ -14,7 +14,7 @@ sibling crates, and should depend on the rest of the stack instead of carrying i
 
 | was | now | why |
 |---|---|---|
-| `hashtrinity/` — a vendored copy of `Ptyktos/hashtrinity` | `apeiron` (git, rev-pinned) | `Ptyktos/hashtrinity` is **archived** (`archived=true`) and the portfolio does not depend on it: the current `Cargo.toml` of `webfold-ai/{apeiron,modelfold,guardfold,verdict,peregrine-ng,webtrainer}` names no hashtrinity at all. apeiron carries the port as its own module — `apeiron::map::hashtrinity` — with `src/map/mod.rs` stating that *"the external `hashtrinity` git dependency is removed"* and that the module exists *"so the `hashtrinity` crate … can re-export it instead"*. **The vendored tree was the archived crate; apeiron is the port of it.** |
+| `hashtrinity/` — a vendored copy of the `hashtrinity` repository | `apeiron` (git, rev-pinned) | the `hashtrinity` repository is **archived** (`archived=true`) and the portfolio does not depend on it: the current `Cargo.toml` of `webfold-ai/{apeiron,modelfold,guardfold,verdict,peregrine-ng,webtrainer}` names no hashtrinity at all. apeiron carries the port as its own module — `apeiron::map::hashtrinity` — with `src/map/mod.rs` stating that *"the external `hashtrinity` git dependency is removed"* and that the module exists *"so the `hashtrinity` crate … can re-export it instead"*. **The vendored tree was the archived crate; apeiron is the port of it.** |
 | `guardfold/` — a vendored copy of the crate that has its own repository | `webfold-ai/guardfold` (git, rev-pinned) | one home per capability. The vendored copy was a snapshot; the repository is the source. |
 
 The workspace is now **two crates and two released dependencies**:
@@ -125,8 +125,7 @@ the fold:
 
 `boostfold` is **not** a vendored dependency — it is a real crate (the gradient-boosting leaf/split
 primitive as one `x = B/U` fold; *"all three byte-identical, a hand-rolled special case of
-`TrainingCollapse.scalarNewtonHead`"*) with **no repository**: `webfold-ai/boostfold`,
-`Ptyktos/boostfold` and `webfold-ai/autofold-boostfold` all return 404. Two homes are available:
+`TrainingCollapse.scalarNewtonHead`"*) with **no repository**: `webfold-ai/boostfold` and `webfold-ai/autofold-boostfold` return 404. Two homes are available:
 
 - **`webfold-ai/boostfold`** as its own public repo — it is already treated as first-class by the
   research draft `drafts/boostfold-vs-gbm-engines`; or

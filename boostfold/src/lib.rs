@@ -37,7 +37,7 @@
 //!
 //! Three more per-round closed forms, each grounded in the same 12-op algebra `song/Song/ISA.lean`
 //! proves two renderers for (`Metal.Isa` CPU, `SimtIsa` SPIR-V) — vendored into
-//! the archived `Ptyktos/hashtrinity` proof (`Op.lean`) (this package has no cross-repo Lake dependency on
+//! the archived `hashtrinity` proof (`Op.lean`) (this package has no cross-repo Lake dependency on
 //! `song`, so the small self-contained algebra is copied rather than import-coupled, the same
 //! choice already made for `Song/Foundation.lean`/`Song/Table.lean`). The split test is `tCmp`;
 //! the leaf/statistic accumulate is `aAdd`; `tMax` picks the better of two candidates:
@@ -133,7 +133,7 @@ impl LeafStat {
     /// **The L1-regularized (soft-threshold) Newton leaf value** — XGBoost's `ThresholdL1`:
     /// `dw = -ThresholdL1(Σgrad, α) / (Σhess+λ)`. [`value`] is the `α=0` special case. Proved the
     /// global minimizer of `Σgrad·w + (Σhess+λ)/2·w² + α·|w|` in
-    /// `HashTrinity.BoostOps.leafL1_minimizes` (the archived `Ptyktos/hashtrinity` proof, `BoostOps.lean`) —
+    /// `HashTrinity.BoostOps.leafL1_minimizes` (the archived `hashtrinity` proof, `BoostOps.lean`) —
     /// not previously in this corpus, closed there rather than assumed from XGBoost's citation.
     #[inline]
     #[must_use]
