@@ -4,8 +4,8 @@ People who have contributed code, design, or documentation to this project.
 
 | Name | GitHub | Organization |
 |---|---|---|
-| Clay Townsend | [@yokoszn](https://github.com/yokoszn) | TWN Systems |
-| Liam Lloyd | [@twn-lloyd](https://github.com/twn-lloyd) | TWN Systems |
+| Clay Townsend | [@yokoszn](https://github.com/yokoszn) | webfold-ai |
+| Liam Lloyd | [@twn-lloyd](https://github.com/twn-lloyd) | webfold-ai |
 | Lucas Rose-Winters | [@paperboygold](https://github.com/paperboygold) | SanguineHost |
 
 This list is separate from [`MAINTAINERS.md`](MAINTAINERS.md), which lists who currently has
