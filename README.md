@@ -109,6 +109,6 @@ Apache-2.0. [`LICENSE`](LICENSE) and [`LICENSE-APACHE`](LICENSE-APACHE) hold the
 "Copyright 2026 TWN Group Pty Ltd", and apply to both crates (`autofold` and `boostfold`). [`NOTICE`](NOTICE) carries
 the retained attributions. The design implements the architecture of *Auto: The AGI Compiler* (RightNow-AI/auto,
 Apache-2.0) from its published specification. What came from where, and the licence history, is in
-[`ATTRIBUTION.md`](ATTRIBUTION.md); how it was written is in [`CLEANROOM.md`](CLEANROOM.md).
+[`ATTRIBUTION.md`](ATTRIBUTION.md).
 
 Part of [Webfold AI](https://webfold.ai).

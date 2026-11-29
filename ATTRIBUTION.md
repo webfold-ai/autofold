@@ -29,7 +29,7 @@ A line-overlap check against upstream (2026-11-29, upstream `HEAD`, lines of 35+
 `#[derive(Debug, Clone, Copy, PartialEq)]`, a test `panic!` arm, `let re = match regex::Regex::new(pattern) {`).
 The shared 8+ character identifiers (11) follow the specification's vocabulary: `Artifact`, `Contract`,
 `DistillError`, `evaluate`, `featurize`, `from_bytes`, `Registry`, `RegistryError`, `signature`, `synthesize`,
-`to_bytes`. See [`CLEANROOM.md`](CLEANROOM.md).
+`to_bytes`.
 
 ## 2. Gradient-boosting formulas (`boostfold`)
 

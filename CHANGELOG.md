@@ -7,11 +7,12 @@ All notable changes to this project are documented here. The format is loosely b
 ## [Unreleased]
 
 ### Changed
-- Release-readiness pass: `ATTRIBUTION.md`, `NOTICE`, `CLEANROOM.md` and `THIRD-PARTY-LICENSES.md` rewritten to state the lineage
+- Release-readiness pass: `ATTRIBUTION.md`, `NOTICE` and `THIRD-PARTY-LICENSES.md` rewritten to state the lineage
   and licences plainly; `LICENSE` and `LICENSE-APACHE` made identical; `Cargo.lock` committed and the licence table generated from it.
 - `PURGE-autofold.md` moved to `docs/internal/`.
 
 ### Removed
+- `CLEANROOM.md` (the lineage and the overlap check are stated in `ATTRIBUTION.md`).
 - Benchmark documents and logs under `docs/hashtrinity/` that compared the table against named third-party products,
   and the other `docs/hashtrinity/` documents that carried such comparisons (`GPU_PRIMITIVES.md`, `MASQUERADE.md`,
   `CLICKHOUSE_FACES.md`).
