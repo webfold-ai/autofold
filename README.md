@@ -107,7 +107,8 @@ against files you supply locally; nothing from them is committed.
 
 
 ```sh
-git clone https://github.com/webfold-ai/agent-evals && cd agent-evals
+# agent-evals is not public yet: build it from a local checkout
+cd agent-evals
 cargo build --release
 ./target/release/agent_evals list                    # every benchmark it knows
 ./target/release/agent_evals run <bench> --dataset=<file>.jsonl
