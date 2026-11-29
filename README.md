@@ -1,5 +1,7 @@
 # autofold
 
+> **Preview build.** Research code, not published to crates.io (`publish = false`), no stability, compatibility or support guarantee, results not peer reviewed.
+
 Distill an expensive agent/LLM's routing, classification, and extraction behavior into a small,
 fast, verified decision path — without a sandboxed execution runtime, and without giving up the
 guarantees that make a compiled behavior safe to trust.
@@ -22,12 +24,11 @@ nothing executable to sandbox.
 
 ## Why this exists
 
-Auto showed that a large share of recorded agent behavior — classification, routing, extraction —
-is witnessed-deterministic, and that compiling it into a small, verified artifact cuts cost and
-latency by orders of magnitude versus a per-request LLM call, without giving up correctness on the
-behavior actually observed. `autofold` keeps that architecture and its honesty discipline intact
-(see [`docs/`](docs/)), and swaps in a GBM where Auto used a single decision tree, because a
-boosted ensemble generalizes on overlapping class boundaries a single tree cannot represent.
+The Auto paper argues that a large share of recorded agent behavior — classification, routing,
+extraction — is witnessed-deterministic and can be compiled into a small, verified artifact instead
+of a per-request LLM call. Those are the paper.s claims; this repository does not reproduce them.
+`autofold` keeps the architecture and its refuse-rather-than-degrade discipline, and uses a gradient-boosted
+ensemble where Auto used a single decision tree.
 
 ## What's in this release
 
@@ -40,8 +41,8 @@ boosted ensemble generalizes on overlapping class boundaries a single tree canno
 This workspace holds **no vendored copies of sibling crates**. The admission guard is
 [`webfold-ai/guardfold`](https://github.com/webfold-ai/guardfold) and the shared table primitive is
 [`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron)'s `apeiron::map::hashtrinity` — both
-released, both rev-pinned. `boostfold/` is the one crate that has no repository of its own yet; see
-[`docs/STACK_MIGRATION.md`](docs/STACK_MIGRATION.md) §5.
+rev-pinned. `boostfold/` is the one crate that has no repository
+of its own.
 
 Two capabilities that exist in this project's internal development version are **deliberately not
 included yet** — see [`docs/DELAYED_DEPENDENCIES.md`](docs/DELAYED_DEPENDENCIES.md) for what and
@@ -85,34 +86,24 @@ See [`SECURITY.md`](SECURITY.md) for how to report a vulnerability, and
 See [`CONTRIBUTING.md`](CONTRIBUTING.md). Maintainers are listed in
 [`MAINTAINERS.md`](MAINTAINERS.md); contributors in [`CONTRIBUTORS.md`](CONTRIBUTORS.md).
 
-## License
+## Build and dependencies
 
-Licensed under [Apache-2.0](LICENSE).
-
-See `LICENSE` in this repository. Third-party datasets and models keep their own terms; the
-reproduction guide names each one and where its licence applies.
-
-<!-- webfold-release:start -->
-## What this is
-
-**Autofold** turns trained folds into serving artifacts: distillation and export paths that keep the folded representation usable by standard inference stacks.
-
-## Quick start
-
-```bash
-cargo run --release --example gateway_decisions  # export/distill decisions example
+```sh
+cargo build --release -p autofold
+cargo test --release -p autofold
+cargo run --release --example gateway_decisions
 ```
 
-## Status
+The workspace has two crates (`autofold`, `boostfold`) and depends on `webfold-ai/apeiron` and `webfold-ai/guardfold`, both rev-pinned git dependencies in the root
+`Cargo.toml`. `guardfold` has to be readable by whoever builds, so build from outside only once it is public.
+`Cargo.lock` is committed. Dependency licences are listed in [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
 
-Merged on `main`: the export and distillation examples used by the live gateway stack.
+## Performance and quality
 
-## Reproducing the published numbers
+This repository publishes no performance numbers. Benchmarks that use outside datasets or outside models run
+against files you supply locally; nothing from them is committed.
 
-The MLCommons atlas, the fleet benchmark, and the pre-print's tables are reproduced by the
-`webfold-ai/peregrine` package (private during the release window): one setup script, one test runner,
-and a setup guide that names the dataset, the hardware tiers, and the expected values per tier.
-Numbers quoted here are measured outputs of merged `main` commits, not projections.
+## Licence and attribution
 
 
 ```sh
@@ -122,5 +113,4 @@ cargo build --release
 ./target/release/agent_evals run <bench> --dataset=<file>.jsonl
 ```
 
-If a benchmark you need does not exist there, add it there — not in a scratch
-directory next to the code.
+Part of [Webfold AI](https://webfold.ai).

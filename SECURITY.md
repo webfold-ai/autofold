@@ -42,3 +42,5 @@ security reports.
 
 Dependencies pulled from crates.io (e.g. `blake3`, `regex`) are out of scope here — report
 vulnerabilities in those upstream.
+
+This is a preview build: there are no supported versions and fixes are best effort.

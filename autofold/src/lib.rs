@@ -8,7 +8,7 @@
 //!    is a probability, not a calibrated nonconformity score). Class-agnostic by construction — a
 //!    3-class ticket router calibrates the exact same way a binary drift-guard does.
 //! 2. **The distillation model** — Auto's own choice is a sklearn decision tree / small MLP over
-//!    hashed-trigram-bucket features (its ADR-0009 featurizer, reproduced verbatim below). THIS
+//!    hashed-trigram-bucket features (its ADR-0009 featurizer, implemented below from the published ADR). THIS
 //!    is where "offload the LLM's job to a GBM" lands: `boostfold`'s already-proven, already-
 //!    measured `Loss::Logistic` engine plays that role instead, one-vs-rest across however many
 //!    classes the witness set names (Auto's own flagship task, ticket-triage, is 3-class:
@@ -91,7 +91,7 @@ impl Default for DistillConfig {
     }
 }
 
-/// Auto's ADR-0009 featurizer, verbatim: lowercase text, sliding 3-byte window, FNV-1a-32 hash,
+/// The ADR-0009 featurizer, implemented from the published specification: lowercase text, sliding 3-byte window, FNV-1a-32 hash,
 /// `hash % n_buckets`, occurrence COUNT as the feature value (not a 0/1 presence bit — a repeated
 /// trigram is a stronger signal). The SAME hash `guardfold::Sketch` uses, so a witness's guard
 /// membership and its GBM features are readings of the one fingerprint, not two.

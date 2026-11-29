@@ -1,0 +1,14 @@
+autofold
+Copyright 2026 TWN Group Pty Ltd
+
+Licensed under the Apache License, Version 2.0. LICENSE and LICENSE-APACHE hold the same text and apply to both
+crates in this workspace (`autofold` and `boostfold`, `license = "Apache-2.0"`).
+
+This product includes software developed from the published specification of Auto: The AGI Compiler
+(https://github.com/RightNow-AI/auto, arXiv:2607.04542), Copyright 2026 RightNow AI, licensed under the
+Apache License, Version 2.0. autofold implements that specification in Rust; it does not include Auto's source files.
+
+boostfold implements gradient-boosting formulas published by XGBoost (Apache-2.0), LightGBM (MIT) and CatBoost
+(Apache-2.0); it does not include code from those projects. See ATTRIBUTION.md.
+
+Dependencies are fetched by Cargo under their own licences; see THIRD-PARTY-LICENSES.md.
