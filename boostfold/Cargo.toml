@@ -1,6 +1,7 @@
 [package]
 name = "boostfold"
 version.workspace = true
+publish = false
 edition = "2024"
 description = "The gradient-boosting leaf/split primitive as one x = B/U fold — the generalization of CatBoost/XGBoost/LightGBM's leaf-value Newton step (-Σgrad/(Σhess+λ)), all three byte-identical, all three a hand-rolled special case of TrainingCollapse.scalarNewtonHead. Standing on the shared table — `apeiron::map::hashtrinity`, not a new histogram."
 license = "Apache-2.0"

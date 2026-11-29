@@ -1,3 +1,5 @@
+> **Historical measurement notes, not a claim.** The numbers below have no claim-register row with a receipt, a control and a same-data baseline linked from this repository, and parts are retracted inside this file. Do not cite them. (Preview build; see the README.)
+
 # GPU primitives — what Vulkan/SPIR-V actually have, what CUDA actually does, and the real gap
 
 A charting pass, not an implementation. Every claim below is from reading the actual source —

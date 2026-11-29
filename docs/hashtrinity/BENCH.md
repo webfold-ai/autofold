@@ -1,3 +1,5 @@
+> **Historical measurement notes, not a claim.** The numbers below have no claim-register row with a receipt, a control and a same-data baseline linked from this repository, and parts are retracted inside this file. Do not cite them. (Preview build; see the README.)
+
 # Depth benchmark tracker — ours vs llama.cpp CUDA
 
 Append-only. Every row pinned to a commit; regenerate with `scripts/bench_depths.sh`

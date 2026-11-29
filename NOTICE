@@ -1,0 +1,13 @@
+autofold
+Copyright 2026 TWN Group Pty Ltd (as stated in LICENSE-APACHE; owner to confirm).
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This is a preview build of research code. It is not published to crates.io.
+
+autofold reimplements the architecture and parts of the specification of "Auto: The AGI Compiler"
+(RightNow-AI/auto, https://github.com/RightNow-AI/auto, Apache-2.0; arXiv:2607.04542). Several modules
+follow that project's specification closely and one featurizer is described in the source as reproduced
+verbatim; see ATTRIBUTION.md. boostfold's leaf/split formulas were derived after reading XGBoost (Apache-2.0),
+LightGBM (MIT) and CatBoost (Apache-2.0) source; no code from them is known to be copied. Dependencies are
+fetched by Cargo under their own licences; see THIRD-PARTY-LICENSES.md.

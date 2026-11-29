@@ -8,9 +8,8 @@ regardless of which crate it originally shipped with.
   capability).
 - [`hashtrinity/`](hashtrinity/) — design notes for the shared table primitive `autofold` and
   `boostfold` are built on. **These describe the port that now lives in
-  `apeiron::map::hashtrinity`**; the crate itself is no longer vendored here, and these notes move
-  to [`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron) with it — see
-  [`STACK_MIGRATION.md`](STACK_MIGRATION.md) §5 (S4):
+  `apeiron::map::hashtrinity`**; the crate itself is no longer vendored here, and these notes are
+  expected to move to [`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron):
   - [`README.md`](hashtrinity/README.md) — overview and API
   - [`FACES.md`](hashtrinity/FACES.md) — the four merge faces (`set`/`count`/`link`/`keep`)
   - [`BENCHMARK.md`](hashtrinity/BENCHMARK.md), [`BENCH.md`](hashtrinity/BENCH.md) — performance
