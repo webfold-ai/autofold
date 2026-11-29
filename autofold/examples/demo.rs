@@ -81,6 +81,7 @@ fn main() {
                     witnessed_correct += 1;
                 }
             }
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide never returns Score or Noul"),
             Decision::Deopt => {}
         }
     }
@@ -108,6 +109,7 @@ fn main() {
                     admitted_correct += 1;
                 }
             }
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide never returns Score or Noul"),
             Decision::Deopt => deopted += 1,
         }
     }
@@ -133,6 +135,7 @@ fn main() {
             Decision::FastPath { class, proba } => {
                 format!("FastPath predicted_class={class} (p={proba:.3}) true_class={true_class}")
             }
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide never returns Score or Noul"),
             Decision::Deopt => format!("Deopt (true_class={true_class})"),
         };
         println!("  \"{preview}...\"\n    -> {outcome}");

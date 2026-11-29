@@ -6,7 +6,13 @@ All notable changes to this project are documented here. The format is loosely b
 
 ## [Unreleased]
 
+### Added
+- The rest of the Auto engine, so this crate is its single home: `action`, `tool`, `derive`, `dual`, `episode`, `flow`, `interpose`, `label`, `preference`, `resolve`, `route`, `scorecard`, `select`, `template`, `transcript`, `tune`, `witness`; `guard` and `switchyard` re-export `guardfold`.
+- `boostfold`: the joint K-class softmax (`train_gbm_multiclass`, `MulticlassGbmModel`).
+- `docs/MODULES.md`.
+
 ### Changed
+- `AutoUnit` trains one joint K-class softmax model instead of one-vs-rest classifiers. `dual` reads through `apeiron::learn::count`.
 - Release-readiness pass: `ATTRIBUTION.md`, `NOTICE` and `THIRD-PARTY-LICENSES.md` rewritten to state the lineage
   and licences plainly; `LICENSE` and `LICENSE-APACHE` made identical; `Cargo.lock` committed and the licence table generated from it.
 - `PURGE-autofold.md` moved to `docs/internal/`.

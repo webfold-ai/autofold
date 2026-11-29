@@ -1,7 +1,7 @@
 //! Auto's `spec/artifact.md`, restood: the portable form an [`crate::AutoUnit`] compiles to, and
 //! a content-addressed store for it. Auto's own `.cbin` is a wasm-sandboxed container — this
-//! framework's own path rejects wasm (AGENTS.md Axiom XI: the syscall is the one cut, `sang emit`
-//! produces native ELFs, never a sandboxed VM), so an [`Artifact`] here is PURE DATA instead:
+//! framework's own path rejects wasm (the syscall is the one cut: artifacts are native code,
+//! never a sandboxed VM), so an [`Artifact`] here is PURE DATA instead:
 //! capability confinement by construction, not by a runtime sandbox — the bytes are guard
 //! witnesses, GBM trees, and quantile-bin edges, nothing executable, so there is no code path for
 //! it to do anything except be read by [`crate::AutoUnit::decide`], the one fixed evaluator.

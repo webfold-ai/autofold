@@ -7,11 +7,11 @@
 //! `src/treelearner/feature_histogram.hpp:727` `CalculateSplittedLeafOutput`; CatBoost
 //! `private/libs/algo_helpers/online_predictor.{h,cpp}` `SolveNewtonEquation`/`TSum`). That
 //! formula is not a tree-specific trick — it is the `d=e=1` weighted-ridge head at the constant
-//! feature, proved in Lean as `Substrate.Algebra.TrainingCollapse.scalarNewtonHead`, itself the
+//! feature, proved in Lean as `Substrate.Algebra.Neural.TrainingCollapse.newton_step_lands`, itself the
 //! `d=e=1` specialization of the same file's `weightedRidgeHead` (the completed weighted analogue
 //! of the file's unweighted `ridgeHead`).
 //!
-//! This crate is that fold, on the shared [`apeiron::map::hashtrinity`] primitive rather than a hand-rolled
+//! This crate is that fold, on the shared [`apeiron`] primitive rather than a hand-rolled
 //! `Vec<(f64,f64)>` histogram:
 //!
 //! * [`LeafStat`] — the `(Σgrad, Σhess)` ledger, a commutative [`Monoid`] under `+`.
@@ -35,9 +35,9 @@
 //!   fixed-coefficient affine loop would — what transfers is the recursive *shape*, not a closed
 //!   form that isn't actually there.
 //!
-//! Three more per-round closed forms, each grounded in the same 12-op algebra `song/Song/ISA.lean`
+//! Three more per-round closed forms, each grounded in the same 12-op algebra `song/lean/Song/kernel/ISA.lean`
 //! proves two renderers for (`Metal.Isa` CPU, `SimtIsa` SPIR-V) — vendored into
-//! the archived `hashtrinity` proof (`Op.lean`) (this package has no cross-repo Lake dependency on
+//! `apeiron/proof/HashTrinity/Op.lean` (this package has no cross-repo Lake dependency on
 //! `song`, so the small self-contained algebra is copied rather than import-coupled, the same
 //! choice already made for `Song/Foundation.lean`/`Song/Table.lean`). The split test is `tCmp`;
 //! the leaf/statistic accumulate is `aAdd`; `tMax` picks the better of two candidates:
@@ -78,7 +78,7 @@
 //!   default-direction routing with no separate missing-value pass.
 //!
 //! **What this is not (yet):** an oblivious/symmetric-tree assembler (CatBoost's shape — a
-//! `apeiron::map::hashtrinity` coordinate lookup by construction over [`oblivious_key`], the natural next rung
+//! `apeiron` coordinate lookup by construction over [`oblivious_key`], the natural next rung
 //! for genuinely branch-free inference), CatBoost's *ordered* (leakage-safe) target statistic
 //! (only the greedy baseline is built), GOSS/EFB/ordered-boosting/multiclass-and-ranking losses,
 //! or a quantile SKETCH (this reads one pass of the full column — correct and now proof-licensed,
@@ -105,17 +105,23 @@ pub struct LeafStat {
 
 impl Monoid for LeafStat {
     fn identity() -> Self {
-        LeafStat { grad: 0.0, hess: 0.0 }
+        LeafStat {
+            grad: 0.0,
+            hess: 0.0,
+        }
     }
     fn combine(self, other: Self) -> Self {
-        LeafStat { grad: self.grad + other.grad, hess: self.hess + other.hess }
+        LeafStat {
+            grad: self.grad + other.grad,
+            hess: self.hess + other.hess,
+        }
     }
 }
 
 impl LeafStat {
     /// The Newton leaf value `-Σgrad/(Σhess+λ)` — the `x = B/U` division every gradient-boosting
     /// engine hand-derives (XGBoost `CalcWeight`, LightGBM `CalculateSplittedLeafOutput`, CatBoost
-    /// `SolveNewtonEquation`), proved in Lean as `TrainingCollapse.scalarNewtonHead`.
+    /// `SolveNewtonEquation`), proved in Lean as `TrainingCollapse.newton_step_lands`.
     #[inline]
     #[must_use]
     pub fn value(&self, lambda: f64) -> f64 {
@@ -133,7 +139,7 @@ impl LeafStat {
     /// **The L1-regularized (soft-threshold) Newton leaf value** — XGBoost's `ThresholdL1`:
     /// `dw = -ThresholdL1(Σgrad, α) / (Σhess+λ)`. [`value`] is the `α=0` special case. Proved the
     /// global minimizer of `Σgrad·w + (Σhess+λ)/2·w² + α·|w|` in
-    /// `HashTrinity.BoostOps.leafL1_minimizes` (the archived `hashtrinity` proof, `BoostOps.lean`) —
+    /// `HashTrinity.BoostOps.leafL1_minimizes` (`apeiron/proof/HashTrinity/BoostOps.lean`) —
     /// not previously in this corpus, closed there rather than assumed from XGBoost's citation.
     #[inline]
     #[must_use]
@@ -184,7 +190,13 @@ pub fn categorical_target_stat(sum_y: f64, count: f64, prior: f64, a: f64) -> f6
 /// random permutation) is **not** implemented here: this ranks every category against the whole
 /// current node's ledger, same as every other feature's split search already does.
 #[must_use]
-pub fn remap_categorical_bins(categories: &[u32], grad: &[f64], hess: &[f64], prior: f64, a: f64) -> Vec<u32> {
+pub fn remap_categorical_bins(
+    categories: &[u32],
+    grad: &[f64],
+    hess: &[f64],
+    prior: f64,
+    a: f64,
+) -> Vec<u32> {
     let n_categories = categories.iter().copied().max().map_or(0, |m| m + 1);
     let hist = histogram(categories, grad, hess, n_categories);
     let stats = dense_bins(&hist, n_categories);
@@ -233,10 +245,12 @@ pub fn best_split_with_missing(
             *left = *left + b;
             let right = total - *left;
             // Candidate A: missing joins left. Candidate B: missing joins right.
-            let gain_missing_left =
-                (*left + missing).gain_l1(lambda, alpha) + right.gain_l1(lambda, alpha) - parent_gain;
-            let gain_missing_right =
-                left.gain_l1(lambda, alpha) + (right + missing).gain_l1(lambda, alpha) - parent_gain;
+            let gain_missing_left = (*left + missing).gain_l1(lambda, alpha)
+                + right.gain_l1(lambda, alpha)
+                - parent_gain;
+            let gain_missing_right = left.gain_l1(lambda, alpha)
+                + (right + missing).gain_l1(lambda, alpha)
+                - parent_gain;
             Some([(i, true, gain_missing_left), (i, false, gain_missing_right)])
         })
         .flatten()
@@ -267,7 +281,10 @@ impl std::ops::Sub for LeafStat {
     /// with the aggregate operation's; this is not yet wired into `grow_tree` regardless (see
     /// the module doc's "what this is not (yet)").
     fn sub(self, other: Self) -> Self {
-        LeafStat { grad: self.grad - other.grad, hess: self.hess - other.hess }
+        LeafStat {
+            grad: self.grad - other.grad,
+            hess: self.hess - other.hess,
+        }
     }
 }
 
@@ -281,10 +298,12 @@ impl std::iter::Sum for LeafStat {
 /// thread partition, the same ledger.
 #[must_use]
 pub fn fold_leaf(rows: impl IntoIterator<Item = (f64, f64)>) -> LeafStat {
-    rows.into_iter().map(|(grad, hess)| LeafStat { grad, hess }).sum()
+    rows.into_iter()
+        .map(|(grad, hess)| LeafStat { grad, hess })
+        .sum()
 }
 
-/// Build a feature's histogram — one streaming pass, one `apeiron::map::hashtrinity` accumulate per row, keyed
+/// Build a feature's histogram — one streaming pass, one `apeiron` accumulate per row, keyed
 /// by the row's discretized bin id. This is the split-finder's inner loop in every boosting
 /// engine (LightGBM/XGBoost/CatBoost's `FeatureHistogram`), here the shared table's counter face
 /// rather than a hand-rolled accumulator array.
@@ -303,12 +322,23 @@ pub fn fold_leaf(rows: impl IntoIterator<Item = (f64, f64)>) -> LeafStat {
 /// # Panics
 /// Panics if `bin_ids`, `grad`, and `hess` have different lengths.
 #[must_use]
-pub fn histogram(bin_ids: &[u32], grad: &[f64], hess: &[f64], n_bins: u32) -> Table<u32, LeafStat, Regen<u32>> {
+pub fn histogram(
+    bin_ids: &[u32],
+    grad: &[f64],
+    hess: &[f64],
+    n_bins: u32,
+) -> Table<u32, LeafStat, Regen<u32>> {
     assert_eq!(bin_ids.len(), grad.len());
     assert_eq!(bin_ids.len(), hess.len());
     let mut t: Table<u32, LeafStat, Regen<u32>> = Table::coordinate_with_capacity(n_bins as usize);
     for i in 0..bin_ids.len() {
-        t.accumulate(bin_ids[i], LeafStat { grad: grad[i], hess: hess[i] });
+        t.accumulate(
+            bin_ids[i],
+            LeafStat {
+                grad: grad[i],
+                hess: hess[i],
+            },
+        );
     }
     t
 }
@@ -317,7 +347,9 @@ pub fn histogram(bin_ids: &[u32], grad: &[f64], hess: &[f64], n_bins: u32) -> Ta
 /// dense array a split scan needs, off the sparse table.
 #[must_use]
 pub fn dense_bins(hist: &Table<u32, LeafStat, Regen<u32>>, num_bins: u32) -> Vec<LeafStat> {
-    (0..num_bins).map(|b| hist.get(&b).copied().unwrap_or_default()).collect()
+    (0..num_bins)
+        .map(|b| hist.get(&b).copied().unwrap_or_default())
+        .collect()
 }
 
 /// Scan a feature's bins (already in split order) for the best single threshold — the greedy
@@ -345,7 +377,7 @@ pub fn best_split(bins: &[LeafStat], lambda: f64) -> Option<(usize, f64)> {
 }
 
 /// The oblivious/symmetric-tree lookup — a CatBoost-shaped leaf: `depth` binary feature decisions
-/// (each `bin <= threshold`) packed into one key, addressed in O(1) by [`apeiron::map::hashtrinity`]'s coordinate
+/// (each `bin <= threshold`) packed into one key, addressed in O(1) by [`apeiron`]'s coordinate
 /// table rather than walked node-by-node. `decisions[i]` is the `i`-th split's `true`/`false`
 /// outcome for one row; the returned key is stable across rows with the same decision pattern, so
 /// a `Table<u32, LeafStat, Regen<u32>>` built by [`histogram`]-style accumulation over these keys
@@ -430,12 +462,17 @@ pub fn fit_quantile_edges(col: &[f64], n_bins: u32) -> Vec<f64> {
     let mut edges = Vec::with_capacity(n_bins.saturating_sub(1) as usize);
     for i in 1..n_bins as usize {
         let target = (i as u64 * total) / n_bins as u64;
-        let b =
-            prefix.partition_point(|&c| c <= target).saturating_sub(1).min(COARSE_BUCKETS - 1);
+        let b = prefix
+            .partition_point(|&c| c <= target)
+            .saturating_sub(1)
+            .min(COARSE_BUCKETS - 1);
         let bucket_lo = lo + b as f64 / scale;
         let bucket_width = 1.0 / scale;
-        let within =
-            if counts[b] > 0 { (target - prefix[b]) as f64 / counts[b] as f64 } else { 0.0 };
+        let within = if counts[b] > 0 {
+            (target - prefix[b]) as f64 / counts[b] as f64
+        } else {
+            0.0
+        };
         edges.push(bucket_lo + within * bucket_width);
     }
     edges
@@ -448,7 +485,13 @@ pub fn fit_quantile_edges(col: &[f64], n_bins: u32) -> Vec<f64> {
 #[must_use]
 pub fn apply_quantile_edges(col: &[f64], edges: &[f64]) -> Vec<u32> {
     col.iter()
-        .map(|&v| if v.is_nan() { MISSING_BIN } else { edges.partition_point(|&e| e < v) as u32 })
+        .map(|&v| {
+            if v.is_nan() {
+                MISSING_BIN
+            } else {
+                edges.partition_point(|&e| e < v) as u32
+            }
+        })
         .collect()
 }
 
@@ -474,7 +517,10 @@ pub fn quantile_bin(col: &[f64], n_bins: u32) -> Vec<u32> {
 #[must_use]
 pub fn bin_dataset_parallel(columns: &[Vec<f64>], n_bins: u32) -> Vec<Vec<u32>> {
     use rayon::prelude::*;
-    columns.par_iter().map(|col| quantile_bin(col, n_bins)).collect()
+    columns
+        .par_iter()
+        .map(|col| quantile_bin(col, n_bins))
+        .collect()
 }
 
 /// Train a squared-error ensemble directly from raw feature columns — bins with
@@ -511,8 +557,16 @@ pub fn train_gbm_from_raw(
     let feature_bins = bin_dataset_parallel(&raw_columns, n_bins);
     drop(raw_columns);
     train_gbm(
-        &feature_bins, y, n_bins, lambda, alpha, max_depth, min_rows_leaf, n_rounds,
-        learning_rate, loss,
+        &feature_bins,
+        y,
+        n_bins,
+        lambda,
+        alpha,
+        max_depth,
+        min_rows_leaf,
+        n_rounds,
+        learning_rate,
+        loss,
     )
 }
 
@@ -565,13 +619,23 @@ impl TreeNode {
     pub fn predict(&self, row_bins: &[u32]) -> f64 {
         match self {
             TreeNode::Leaf { value } => *value,
-            TreeNode::Split { feature, bin, missing_goes_left, left, right } => {
+            TreeNode::Split {
+                feature,
+                bin,
+                missing_goes_left,
+                left,
+                right,
+            } => {
                 let goes_left = if row_bins[*feature] == MISSING_BIN {
                     *missing_goes_left
                 } else {
                     row_bins[*feature] <= *bin
                 };
-                if goes_left { left.predict(row_bins) } else { right.predict(row_bins) }
+                if goes_left {
+                    left.predict(row_bins)
+                } else {
+                    right.predict(row_bins)
+                }
             }
         }
     }
@@ -584,7 +648,13 @@ impl TreeNode {
                 out.push(0);
                 out.extend_from_slice(&value.to_le_bytes());
             }
-            TreeNode::Split { feature, bin, missing_goes_left, left, right } => {
+            TreeNode::Split {
+                feature,
+                bin,
+                missing_goes_left,
+                left,
+                right,
+            } => {
                 out.push(1);
                 out.extend_from_slice(&(*feature as u64).to_le_bytes());
                 out.extend_from_slice(&bin.to_le_bytes());
@@ -610,7 +680,8 @@ impl TreeNode {
                 Ok(TreeNode::Leaf { value })
             }
             1 => {
-                let feature = u64::from_le_bytes(bytes[*pos..*pos + 8].try_into().unwrap()) as usize;
+                let feature =
+                    u64::from_le_bytes(bytes[*pos..*pos + 8].try_into().unwrap()) as usize;
                 *pos += 8;
                 let bin = u32::from_le_bytes(bytes[*pos..*pos + 4].try_into().unwrap());
                 *pos += 4;
@@ -618,14 +689,20 @@ impl TreeNode {
                 *pos += 1;
                 let left = Box::new(TreeNode::from_bytes(bytes, pos)?);
                 let right = Box::new(TreeNode::from_bytes(bytes, pos)?);
-                Ok(TreeNode::Split { feature, bin, missing_goes_left, left, right })
+                Ok(TreeNode::Split {
+                    feature,
+                    bin,
+                    missing_goes_left,
+                    left,
+                    right,
+                })
             }
             other => Err(format!("TreeNode::from_bytes: unknown tag {other}")),
         }
     }
 
     /// Flatten to a struct-of-arrays a GPU/SIMT lane can index without pointer-chasing — the same
-    /// two ops `song/Song/Simt.lean`'s proven `opToSpv` already renders byte-exact: a split node is
+    /// two ops `Song/Simt` (purged from song by `7ae291e`, 2026-07-01)'s proven `opToSpv` already renders byte-exact: a split node is
     /// `tCmp` (`OpSLessThan`, opcode 177) on `row_bins[feature]` vs `bin`, a leaf is the `aAdd`
     /// (`OpIAdd`, opcode 128) accumulate target. Recursion builds the arrays (no loop): each call
     /// pushes its own node then recurses into its children, patching their indices back in.
@@ -642,7 +719,13 @@ impl TreeNode {
                     ft.right.push(-1);
                     ft.value.push(*value);
                 }
-                TreeNode::Split { feature, bin, missing_goes_left, left, right } => {
+                TreeNode::Split {
+                    feature,
+                    bin,
+                    missing_goes_left,
+                    left,
+                    right,
+                } => {
                     ft.feature.push(*feature as i32);
                     ft.bin.push(*bin as i32);
                     ft.missing_left.push(*missing_goes_left);
@@ -718,8 +801,11 @@ impl FlatTree {
             } else {
                 (row_bins[feature] as i32) <= bin
             };
-            if goes_left { walk(ft, ft.left[node] as usize, row_bins) }
-            else { walk(ft, ft.right[node] as usize, row_bins) }
+            if goes_left {
+                walk(ft, ft.left[node] as usize, row_bins)
+            } else {
+                walk(ft, ft.right[node] as usize, row_bins)
+            }
         }
         walk(self, 0, row_bins)
     }
@@ -766,8 +852,18 @@ impl GbmModel {
             acc.feature.extend(local.feature);
             acc.bin.extend(local.bin);
             acc.missing_left.extend(local.missing_left);
-            acc.left.extend(local.left.iter().map(|&i| if i < 0 { -1 } else { i + base }));
-            acc.right.extend(local.right.iter().map(|&i| if i < 0 { -1 } else { i + base }));
+            acc.left.extend(
+                local
+                    .left
+                    .iter()
+                    .map(|&i| if i < 0 { -1 } else { i + base }),
+            );
+            acc.right.extend(
+                local
+                    .right
+                    .iter()
+                    .map(|&i| if i < 0 { -1 } else { i + base }),
+            );
             acc.value.extend(local.value);
             acc
         }
@@ -794,11 +890,17 @@ impl FlatEnsemble {
             } else {
                 (row_bins[feature] as i32) <= bin
             };
-            if goes_left { walk(e, e.left[node] as usize, row_bins) }
-            else { walk(e, e.right[node] as usize, row_bins) }
+            if goes_left {
+                walk(e, e.left[node] as usize, row_bins)
+            } else {
+                walk(e, e.right[node] as usize, row_bins)
+            }
         }
-        let contribution: f64 =
-            self.tree_offset.iter().map(|&root| walk(self, root as usize, row_bins)).sum();
+        let contribution: f64 = self
+            .tree_offset
+            .iter()
+            .map(|&root| walk(self, root as usize, row_bins))
+            .sum();
         self.base_score + self.learning_rate * contribution
     }
 }
@@ -818,14 +920,24 @@ fn eval_feature_split(
     lambda: f64,
     alpha: f64,
 ) -> Option<(usize, usize, bool, f64)> {
-    let (missing_rows, present_rows): (Vec<u32>, Vec<u32>) =
-        rows.iter().copied().partition(|&r| bins_for_feat[r as usize] == MISSING_BIN);
+    let (missing_rows, present_rows): (Vec<u32>, Vec<u32>) = rows
+        .iter()
+        .copied()
+        .partition(|&r| bins_for_feat[r as usize] == MISSING_BIN);
     if present_rows.len() < 2 {
         return None;
     }
-    let missing: LeafStat =
-        missing_rows.iter().map(|&r| LeafStat { grad: grad[r as usize], hess: hess[r as usize] }).sum();
-    let bin_ids: Vec<u32> = present_rows.iter().map(|&r| bins_for_feat[r as usize]).collect();
+    let missing: LeafStat = missing_rows
+        .iter()
+        .map(|&r| LeafStat {
+            grad: grad[r as usize],
+            hess: hess[r as usize],
+        })
+        .sum();
+    let bin_ids: Vec<u32> = present_rows
+        .iter()
+        .map(|&r| bins_for_feat[r as usize])
+        .collect();
     let g: Vec<f64> = present_rows.iter().map(|&r| grad[r as usize]).collect();
     let h: Vec<f64> = present_rows.iter().map(|&r| hess[r as usize]).collect();
     let hist = histogram(&bin_ids, &g, &h, n_bins);
@@ -912,7 +1024,18 @@ pub fn grow_tree(
     // B15's lever, wired in: build the root's per-feature histograms once, then recurse deriving each
     // LARGER sibling by subtraction (`grow_tree_h`) instead of rebuilding every node from scratch.
     let hists = build_hists(feature_bins, grad, hess, rows, n_bins);
-    grow_tree_h(feature_bins, grad, hess, rows, &hists, n_bins, lambda, alpha, max_depth, min_rows_leaf)
+    grow_tree_h(
+        feature_bins,
+        grad,
+        hess,
+        rows,
+        &hists,
+        n_bins,
+        lambda,
+        alpha,
+        max_depth,
+        min_rows_leaf,
+    )
 }
 
 /// Per-feature histogram at a node: dense bins, the missing-row aggregate, and the present-row count
@@ -922,19 +1045,36 @@ type FeatHist = (Vec<LeafStat>, LeafStat, u32);
 /// Build every feature's histogram for a row set — the parallel sweep across disjoint feature columns
 /// (`Web.pmapAt_disjoint_commute`). This is the cost the subtraction trick avoids paying twice: at a
 /// split only the SMALLER child pays it; the larger is derived by [`sub_hists`].
-fn build_hists(feature_bins: &[Vec<u32>], grad: &[f64], hess: &[f64], rows: &[u32], n_bins: u32) -> Vec<FeatHist> {
+fn build_hists(
+    feature_bins: &[Vec<u32>],
+    grad: &[f64],
+    hess: &[f64],
+    rows: &[u32],
+    n_bins: u32,
+) -> Vec<FeatHist> {
     use rayon::prelude::*;
     feature_bins
         .par_iter()
         .map(|bf| {
-            let (miss_rows, pres_rows): (Vec<u32>, Vec<u32>) =
-                rows.iter().copied().partition(|&r| bf[r as usize] == MISSING_BIN);
-            let missing: LeafStat =
-                miss_rows.iter().map(|&r| LeafStat { grad: grad[r as usize], hess: hess[r as usize] }).sum();
+            let (miss_rows, pres_rows): (Vec<u32>, Vec<u32>) = rows
+                .iter()
+                .copied()
+                .partition(|&r| bf[r as usize] == MISSING_BIN);
+            let missing: LeafStat = miss_rows
+                .iter()
+                .map(|&r| LeafStat {
+                    grad: grad[r as usize],
+                    hess: hess[r as usize],
+                })
+                .sum();
             let bin_ids: Vec<u32> = pres_rows.iter().map(|&r| bf[r as usize]).collect();
             let g: Vec<f64> = pres_rows.iter().map(|&r| grad[r as usize]).collect();
             let h: Vec<f64> = pres_rows.iter().map(|&r| hess[r as usize]).collect();
-            (dense_bins(&histogram(&bin_ids, &g, &h, n_bins), n_bins), missing, pres_rows.len() as u32)
+            (
+                dense_bins(&histogram(&bin_ids, &g, &h, n_bins), n_bins),
+                missing,
+                pres_rows.len() as u32,
+            )
         })
         .collect()
 }
@@ -947,14 +1087,22 @@ fn sub_hists(parent: &[FeatHist], smaller: &[FeatHist]) -> Vec<FeatHist> {
         .iter()
         .zip(smaller)
         .map(|((pb, pm, pc), (sb, sm, sc))| {
-            (pb.iter().zip(sb).map(|(&p, &s)| p - s).collect(), *pm - *sm, pc - sc)
+            (
+                pb.iter().zip(sb).map(|(&p, &s)| p - s).collect(),
+                *pm - *sm,
+                pc - sc,
+            )
         })
         .collect()
 }
 
 /// The best split over PRECOMPUTED histograms (no rebuild) — the same max-fold as
 /// [`best_feature_split`], reading the carried-down ledgers.
-fn best_split_from_hists(hists: &[FeatHist], lambda: f64, alpha: f64) -> Option<(usize, usize, bool, f64)> {
+fn best_split_from_hists(
+    hists: &[FeatHist],
+    lambda: f64,
+    alpha: f64,
+) -> Option<(usize, usize, bool, f64)> {
     use rayon::prelude::*;
     hists
         .par_iter()
@@ -978,36 +1126,100 @@ fn best_split_from_hists(hists: &[FeatHist], lambda: f64, alpha: f64) -> Option<
 /// its own rows via [`best_feature_split`]. Kept ONLY to A/B the subtraction speedup.
 #[allow(clippy::too_many_arguments)]
 pub fn grow_tree_scratch(
-    feature_bins: &[Vec<u32>], grad: &[f64], hess: &[f64], rows: &[u32],
-    n_bins: u32, lambda: f64, alpha: f64, max_depth: u32, min_rows_leaf: usize,
+    feature_bins: &[Vec<u32>],
+    grad: &[f64],
+    hess: &[f64],
+    rows: &[u32],
+    n_bins: u32,
+    lambda: f64,
+    alpha: f64,
+    max_depth: u32,
+    min_rows_leaf: usize,
 ) -> TreeNode {
-    let stat: LeafStat =
-        rows.iter().map(|&r| LeafStat { grad: grad[r as usize], hess: hess[r as usize] }).sum();
-    let leaf = || TreeNode::Leaf { value: stat.value_l1(lambda, alpha) };
-    if max_depth == 0 || rows.len() < min_rows_leaf * 2 { return leaf(); }
+    let stat: LeafStat = rows
+        .iter()
+        .map(|&r| LeafStat {
+            grad: grad[r as usize],
+            hess: hess[r as usize],
+        })
+        .sum();
+    let leaf = || TreeNode::Leaf {
+        value: stat.value_l1(lambda, alpha),
+    };
+    if max_depth == 0 || rows.len() < min_rows_leaf * 2 {
+        return leaf();
+    }
     match best_feature_split(feature_bins, grad, hess, rows, n_bins, lambda, alpha) {
         None => leaf(),
         Some((_, _, _, gain)) if gain <= 0.0 => leaf(),
         Some((feature, bin, mgl, _)) => {
             let (lr, rr): (Vec<u32>, Vec<u32>) = rows.iter().partition(|&&r| {
                 let b = feature_bins[feature][r as usize];
-                if b == MISSING_BIN { mgl } else { (b as usize) <= bin } });
-            if lr.len() < min_rows_leaf || rr.len() < min_rows_leaf { return leaf(); }
-            let left = grow_tree_scratch(feature_bins, grad, hess, &lr, n_bins, lambda, alpha, max_depth-1, min_rows_leaf);
-            let right = grow_tree_scratch(feature_bins, grad, hess, &rr, n_bins, lambda, alpha, max_depth-1, min_rows_leaf);
-            TreeNode::Split { feature, bin: bin as u32, missing_goes_left: mgl, left: Box::new(left), right: Box::new(right) }
+                if b == MISSING_BIN {
+                    mgl
+                } else {
+                    (b as usize) <= bin
+                }
+            });
+            if lr.len() < min_rows_leaf || rr.len() < min_rows_leaf {
+                return leaf();
+            }
+            let left = grow_tree_scratch(
+                feature_bins,
+                grad,
+                hess,
+                &lr,
+                n_bins,
+                lambda,
+                alpha,
+                max_depth - 1,
+                min_rows_leaf,
+            );
+            let right = grow_tree_scratch(
+                feature_bins,
+                grad,
+                hess,
+                &rr,
+                n_bins,
+                lambda,
+                alpha,
+                max_depth - 1,
+                min_rows_leaf,
+            );
+            TreeNode::Split {
+                feature,
+                bin: bin as u32,
+                missing_goes_left: mgl,
+                left: Box::new(left),
+                right: Box::new(right),
+            }
         }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn grow_tree_h(
-    feature_bins: &[Vec<u32>], grad: &[f64], hess: &[f64], rows: &[u32], hists: &[FeatHist],
-    n_bins: u32, lambda: f64, alpha: f64, max_depth: u32, min_rows_leaf: usize,
+    feature_bins: &[Vec<u32>],
+    grad: &[f64],
+    hess: &[f64],
+    rows: &[u32],
+    hists: &[FeatHist],
+    n_bins: u32,
+    lambda: f64,
+    alpha: f64,
+    max_depth: u32,
+    min_rows_leaf: usize,
 ) -> TreeNode {
-    let stat: LeafStat =
-        rows.iter().map(|&r| LeafStat { grad: grad[r as usize], hess: hess[r as usize] }).sum();
-    let leaf = || TreeNode::Leaf { value: stat.value_l1(lambda, alpha) };
+    let stat: LeafStat = rows
+        .iter()
+        .map(|&r| LeafStat {
+            grad: grad[r as usize],
+            hess: hess[r as usize],
+        })
+        .sum();
+    let leaf = || TreeNode::Leaf {
+        value: stat.value_l1(lambda, alpha),
+    };
     if max_depth == 0 || rows.len() < min_rows_leaf * 2 {
         return leaf();
     }
@@ -1017,25 +1229,52 @@ fn grow_tree_h(
         Some((feature, bin, missing_goes_left, _gain)) => {
             let (left_rows, right_rows): (Vec<u32>, Vec<u32>) = rows.iter().partition(|&&r| {
                 let b = feature_bins[feature][r as usize];
-                if b == MISSING_BIN { missing_goes_left } else { (b as usize) <= bin }
+                if b == MISSING_BIN {
+                    missing_goes_left
+                } else {
+                    (b as usize) <= bin
+                }
             });
             if left_rows.len() < min_rows_leaf || right_rows.len() < min_rows_leaf {
                 return leaf();
             }
             // Build only the SMALLER child's histograms; derive the larger by subtraction.
             let smaller_is_left = left_rows.len() <= right_rows.len();
-            let smaller_rows: &[u32] = if smaller_is_left { &left_rows } else { &right_rows };
+            let smaller_rows: &[u32] = if smaller_is_left {
+                &left_rows
+            } else {
+                &right_rows
+            };
             let smaller_hists = build_hists(feature_bins, grad, hess, smaller_rows, n_bins);
             let larger_hists = sub_hists(hists, &smaller_hists);
-            let (left_hists, right_hists): (&[FeatHist], &[FeatHist]) =
-                if smaller_is_left { (&smaller_hists, &larger_hists) } else { (&larger_hists, &smaller_hists) };
+            let (left_hists, right_hists): (&[FeatHist], &[FeatHist]) = if smaller_is_left {
+                (&smaller_hists, &larger_hists)
+            } else {
+                (&larger_hists, &smaller_hists)
+            };
             let left = grow_tree_h(
-                feature_bins, grad, hess, &left_rows, left_hists, n_bins, lambda, alpha,
-                max_depth - 1, min_rows_leaf,
+                feature_bins,
+                grad,
+                hess,
+                &left_rows,
+                left_hists,
+                n_bins,
+                lambda,
+                alpha,
+                max_depth - 1,
+                min_rows_leaf,
             );
             let right = grow_tree_h(
-                feature_bins, grad, hess, &right_rows, right_hists, n_bins, lambda, alpha,
-                max_depth - 1, min_rows_leaf,
+                feature_bins,
+                grad,
+                hess,
+                &right_rows,
+                right_hists,
+                n_bins,
+                lambda,
+                alpha,
+                max_depth - 1,
+                min_rows_leaf,
             );
             TreeNode::Split {
                 feature,
@@ -1110,7 +1349,9 @@ impl GbmModel {
     /// Read a [`GbmModel`] written by [`Self::to_bytes`].
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
         if bytes.len() < 4 {
-            return Err("GbmModel::from_bytes: fewer than 4 bytes (missing tree count)".to_string());
+            return Err(
+                "GbmModel::from_bytes: fewer than 4 bytes (missing tree count)".to_string(),
+            );
         }
         let n = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
         let mut pos = 4;
@@ -1119,7 +1360,9 @@ impl GbmModel {
             trees.push(TreeNode::from_bytes(bytes, &mut pos)?);
         }
         if bytes.len() < pos + 8 + 8 + 1 {
-            return Err("GbmModel::from_bytes: truncated learning_rate/base_score/loss tail".to_string());
+            return Err(
+                "GbmModel::from_bytes: truncated learning_rate/base_score/loss tail".to_string(),
+            );
         }
         let learning_rate = f64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
         let base_score = f64::from_le_bytes(bytes[pos + 8..pos + 16].try_into().unwrap());
@@ -1128,7 +1371,12 @@ impl GbmModel {
             1 => Loss::Logistic,
             other => return Err(format!("GbmModel::from_bytes: unknown loss tag {other}")),
         };
-        Ok(GbmModel { trees, learning_rate, base_score, loss })
+        Ok(GbmModel {
+            trees,
+            learning_rate,
+            base_score,
+            loss,
+        })
     }
 }
 
@@ -1148,7 +1396,7 @@ impl GbmModel {
 /// The loss boosting minimizes — determines each round's `(grad, hess)` from `(pred, y)`, and how
 /// a trained model's raw score becomes a prediction ([`GbmModel::predict_proba_row`]). Everything
 /// downstream of `(grad, hess)` — the histogram fold, [`LeafStat::value`]/[`value_l1`], the split
-/// gain, `TrainingCollapse.scalarNewtonHead` — is loss-agnostic in the proof (grad/hess are just
+/// gain, `TrainingCollapse.newton_step_lands` — is loss-agnostic in the proof (grad/hess are just
 /// its inputs), so a new loss needs no new closed form, only a new `(grad, hess)` map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loss {
@@ -1209,10 +1457,21 @@ fn boost_round(
         return trees;
     }
 
-    let (grad, hess): (Vec<f64>, Vec<f64>) =
-        preds.iter().zip(y).map(|(&p, &yi)| loss.grad_hess(p, yi)).unzip();
+    let (grad, hess): (Vec<f64>, Vec<f64>) = preds
+        .iter()
+        .zip(y)
+        .map(|(&p, &yi)| loss.grad_hess(p, yi))
+        .unzip();
     let tree = grow_tree(
-        feature_bins, &grad, &hess, all_rows, n_bins, lambda, alpha, max_depth, min_rows_leaf,
+        feature_bins,
+        &grad,
+        &hess,
+        all_rows,
+        n_bins,
+        lambda,
+        alpha,
+        max_depth,
+        min_rows_leaf,
     );
 
     let next_preds: Vec<f64> = preds
@@ -1227,8 +1486,19 @@ fn boost_round(
     let next_trees: Vec<TreeNode> = trees.into_iter().chain(std::iter::once(tree)).collect();
 
     boost_round(
-        feature_bins, y, next_preds, next_trees, rounds_left - 1, n_bins, lambda, alpha, max_depth,
-        min_rows_leaf, learning_rate, all_rows, loss,
+        feature_bins,
+        y,
+        next_preds,
+        next_trees,
+        rounds_left - 1,
+        n_bins,
+        lambda,
+        alpha,
+        max_depth,
+        min_rows_leaf,
+        learning_rate,
+        all_rows,
+        loss,
     )
 }
 
@@ -1256,10 +1526,213 @@ pub fn train_gbm(
     let preds = vec![base_score; n_rows];
     let all_rows: Vec<u32> = (0..n_rows as u32).collect();
     let trees = boost_round(
-        feature_bins, y, preds, Vec::new(), n_rounds, n_bins, lambda, alpha, max_depth,
-        min_rows_leaf, learning_rate, &all_rows, loss,
+        feature_bins,
+        y,
+        preds,
+        Vec::new(),
+        n_rounds,
+        n_bins,
+        lambda,
+        alpha,
+        max_depth,
+        min_rows_leaf,
+        learning_rate,
+        &all_rows,
+        loss,
     );
-    GbmModel { trees, learning_rate, base_score, loss }
+    GbmModel {
+        trees,
+        learning_rate,
+        base_score,
+        loss,
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Multiclass (softmax) — "free" in the sense [`Loss`]'s own doc already claims: everything
+// downstream of `(grad, hess)` is loss-agnostic in the proof, so K-class softmax needs no new
+// histogram, split, or tree-growth mechanism — only a new `(grad, hess)` map, run once per class
+// per round through the SAME [`grow_tree`] this file already has. Kept fully additive (a sibling
+// type, not a change to [`GbmModel`]/[`Loss`]/[`train_gbm`]): the existing squared/logistic path,
+// and every crate downstream of it (`boostfold-py`), is untouched byte-for-byte.
+// ═══════════════════════════════════════════════════════════════════
+
+/// A trained K-class softmax ensemble: `n_classes` independent tree sequences (one per class,
+/// [`GbmModel::trees`]'s shape repeated K times), boosted together each round from the SAME
+/// shared softmax `(grad, hess)` — XGBoost's own multiclass mechanism (`multi:softmax`/
+/// `multi:softprob`): a diagonal Hessian approximation, `hess_k = p_k(1-p_k)`, not the full
+/// cross-class Hessian (which XGBoost also does not use, for the same closed-form-per-leaf reason
+/// [`LeafStat::value`] exists: a diagonal Newton step keeps the leaf value a plain division).
+#[derive(Clone, Debug)]
+pub struct MulticlassGbmModel {
+    /// `trees[k]` is class `k`'s boosting rounds, in round order.
+    pub trees: Vec<Vec<TreeNode>>,
+    /// The shrinkage applied to every tree's contribution (shared across classes, as in XGBoost).
+    pub learning_rate: f64,
+    /// Each class's round-0 constant raw score — the log of its empirical prior probability
+    /// (softmax's own base rate, the K-class generalization of [`Loss::Logistic`]'s log-odds).
+    pub base_scores: Vec<f64>,
+}
+
+/// Softmax over one row's K raw scores — numerically stabilized by subtracting the row max
+/// (standard practice; the max-subtraction cancels in the ratio, `HashTrinity`'s own `tMax`-then-
+/// normalize shape applied to probabilities rather than split gains).
+#[must_use]
+fn softmax(scores: &[f64]) -> Vec<f64> {
+    let m = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let exp: Vec<f64> = scores.iter().map(|&s| (s - m).exp()).collect();
+    let sum: f64 = exp.iter().sum();
+    exp.iter().map(|&e| e / sum).collect()
+}
+
+impl MulticlassGbmModel {
+    /// One row's K raw (pre-softmax) scores: `base_scores[k] + learning_rate * Σ_rounds trees[k].predict(row)`.
+    #[must_use]
+    pub fn predict_row(&self, row_bins: &[u32]) -> Vec<f64> {
+        self.base_scores
+            .iter()
+            .zip(&self.trees)
+            .map(|(&base, class_trees)| {
+                base + self.learning_rate
+                    * class_trees.iter().map(|t| t.predict(row_bins)).sum::<f64>()
+            })
+            .collect()
+    }
+
+    /// The calibrated per-class probability distribution — [`predict_row`](Self::predict_row)
+    /// through [`softmax`].
+    #[must_use]
+    pub fn predict_proba_row(&self, row_bins: &[u32]) -> Vec<f64> {
+        softmax(&self.predict_row(row_bins))
+    }
+
+    /// Hand-rolled serialization, [`GbmModel::to_bytes`]'s own shape repeated per class: class
+    /// count, then each class's tree count and trees, then `learning_rate` and each class's
+    /// `base_score`.
+    #[must_use]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&(self.trees.len() as u32).to_le_bytes());
+        for class_trees in &self.trees {
+            out.extend_from_slice(&(class_trees.len() as u32).to_le_bytes());
+            for t in class_trees {
+                t.to_bytes(&mut out);
+            }
+        }
+        out.extend_from_slice(&self.learning_rate.to_le_bytes());
+        for &b in &self.base_scores {
+            out.extend_from_slice(&b.to_le_bytes());
+        }
+        out
+    }
+
+    /// Read a [`MulticlassGbmModel`] written by [`Self::to_bytes`].
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+        let bad = || "MulticlassGbmModel::from_bytes: truncated input".to_string();
+        if bytes.len() < 4 {
+            return Err(bad());
+        }
+        let n_classes = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
+        let mut pos = 4;
+        let mut trees = Vec::with_capacity(n_classes);
+        for _ in 0..n_classes {
+            if bytes.len() < pos + 4 {
+                return Err(bad());
+            }
+            let n_trees = u32::from_le_bytes(bytes[pos..pos + 4].try_into().unwrap()) as usize;
+            pos += 4;
+            let mut class_trees = Vec::with_capacity(n_trees);
+            for _ in 0..n_trees {
+                class_trees.push(TreeNode::from_bytes(bytes, &mut pos)?);
+            }
+            trees.push(class_trees);
+        }
+        if bytes.len() < pos + 8 + n_classes * 8 {
+            return Err(bad());
+        }
+        let learning_rate = f64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+        pos += 8;
+        let base_scores: Vec<f64> = (0..n_classes)
+            .map(|i| f64::from_le_bytes(bytes[pos + i * 8..pos + i * 8 + 8].try_into().unwrap()))
+            .collect();
+        Ok(MulticlassGbmModel {
+            trees,
+            learning_rate,
+            base_scores,
+        })
+    }
+}
+
+/// Train a K-class softmax ensemble. `y_class[i]` is row `i`'s class id, `0..n_classes`.
+/// `n_rounds` rounds, each producing `n_classes` trees (one [`grow_tree`] call per class, sharing
+/// this round's softmax probabilities) — the direct multiclass generalization of [`train_gbm`],
+/// reusing every closed form that file already has.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn train_gbm_multiclass(
+    feature_bins: &[Vec<u32>],
+    y_class: &[u32],
+    n_classes: usize,
+    n_bins: u32,
+    lambda: f64,
+    alpha: f64,
+    max_depth: u32,
+    min_rows_leaf: usize,
+    n_rounds: u32,
+    learning_rate: f64,
+) -> MulticlassGbmModel {
+    let n_rows = y_class.len();
+    let all_rows: Vec<u32> = (0..n_rows as u32).collect();
+
+    // Round-0 base score per class: the log of its empirical prior (softmax's log-odds analogue).
+    let mut counts = vec![0.0f64; n_classes];
+    for &c in y_class {
+        counts[c as usize] += 1.0;
+    }
+    let base_scores: Vec<f64> = counts
+        .iter()
+        .map(|&c| ((c / n_rows as f64).clamp(1e-6, 1.0 - 1e-6)).ln())
+        .collect();
+
+    let mut preds: Vec<Vec<f64>> = (0..n_rows).map(|_| base_scores.clone()).collect();
+    let mut trees: Vec<Vec<TreeNode>> = vec![Vec::new(); n_classes];
+
+    for _ in 0..n_rounds {
+        let probs: Vec<Vec<f64>> = preds.iter().map(|row_scores| softmax(row_scores)).collect();
+
+        for k in 0..n_classes {
+            let grad: Vec<f64> = (0..n_rows)
+                .map(|i| probs[i][k] - if y_class[i] as usize == k { 1.0 } else { 0.0 })
+                .collect();
+            let hess: Vec<f64> = (0..n_rows)
+                .map(|i| (probs[i][k] * (1.0 - probs[i][k])).max(1e-6))
+                .collect();
+
+            let tree = grow_tree(
+                feature_bins,
+                &grad,
+                &hess,
+                &all_rows,
+                n_bins,
+                lambda,
+                alpha,
+                max_depth,
+                min_rows_leaf,
+            );
+
+            for i in 0..n_rows {
+                let row_bins: Vec<u32> = feature_bins.iter().map(|col| col[i]).collect();
+                preds[i][k] += learning_rate * tree.predict(&row_bins);
+            }
+            trees[k].push(tree);
+        }
+    }
+
+    MulticlassGbmModel {
+        trees,
+        learning_rate,
+        base_scores,
+    }
 }
 
 #[cfg(test)]
@@ -1308,11 +1781,25 @@ mod tests {
         // Two well-separated clusters on one feature's bin id — a single stump should nail this.
         let feature_bins: Vec<Vec<u32>> = vec![vec![0, 0, 0, 0, 1, 1, 1, 1]];
         let y = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
-        let model = train_gbm(&feature_bins, &y, 2, 1.0, 0.0, 3, 1, 20, 0.3, Loss::Logistic);
+        let model = train_gbm(
+            &feature_bins,
+            &y,
+            2,
+            1.0,
+            0.0,
+            3,
+            1,
+            20,
+            0.3,
+            Loss::Logistic,
+        );
         for r in 0..y.len() {
             let row_bins: Vec<u32> = feature_bins.iter().map(|col| col[r]).collect();
             let p = model.predict_proba_row(&row_bins);
-            assert!((0.0..=1.0).contains(&p), "predict_proba_row must stay in [0,1], got {p}");
+            assert!(
+                (0.0..=1.0).contains(&p),
+                "predict_proba_row must stay in [0,1], got {p}"
+            );
             let predicted_class = f64::from(p >= 0.5);
             assert_eq!(predicted_class, y[r], "row {r}: p={p} y={}", y[r]);
         }
@@ -1358,10 +1845,22 @@ mod tests {
         // Bin 0-1 has all-negative gradient (should push predictions down), bin 2-3 all-positive:
         // the best split must land between bin 1 and bin 2.
         let bins = vec![
-            LeafStat { grad: -4.0, hess: 2.0 },
-            LeafStat { grad: -3.0, hess: 2.0 },
-            LeafStat { grad: 4.0, hess: 2.0 },
-            LeafStat { grad: 3.0, hess: 2.0 },
+            LeafStat {
+                grad: -4.0,
+                hess: 2.0,
+            },
+            LeafStat {
+                grad: -3.0,
+                hess: 2.0,
+            },
+            LeafStat {
+                grad: 4.0,
+                hess: 2.0,
+            },
+            LeafStat {
+                grad: 3.0,
+                hess: 2.0,
+            },
         ];
         let (split_at, gain) = best_split(&bins, 1.0).unwrap();
         assert_eq!(split_at, 1); // cut after bin index 1: {0,1} | {2,3}
@@ -1379,20 +1878,32 @@ mod tests {
 
     #[test]
     fn value_l1_matches_value_at_alpha_zero() {
-        let stat = LeafStat { grad: -7.0, hess: 3.0 };
+        let stat = LeafStat {
+            grad: -7.0,
+            hess: 3.0,
+        };
         assert!((stat.value_l1(1.0, 0.0) - stat.value(1.0)).abs() < 1e-12);
     }
 
     #[test]
     fn value_l1_soft_thresholds() {
         // grad within [-alpha, alpha]: the leaf collapses to exactly 0 (the threshold kills it).
-        let inside = LeafStat { grad: 0.5, hess: 2.0 };
+        let inside = LeafStat {
+            grad: 0.5,
+            hess: 2.0,
+        };
         assert_eq!(inside.value_l1(1.0, 1.0), 0.0);
         // grad beyond the threshold: exactly the shrunk Newton step, not the raw one.
-        let outside = LeafStat { grad: -5.0, hess: 2.0 };
+        let outside = LeafStat {
+            grad: -5.0,
+            hess: 2.0,
+        };
         let raw = outside.value(1.0); // -(-5)/(2+1) = 5/3
         let l1 = outside.value_l1(1.0, 1.0); // -(-5+1)/(2+1) = 4/3
-        assert!(l1 < raw, "L1 should shrink the leaf toward zero: l1={l1} raw={raw}");
+        assert!(
+            l1 < raw,
+            "L1 should shrink the leaf toward zero: l1={l1} raw={raw}"
+        );
         assert!((l1 - (4.0 / 3.0)).abs() < 1e-12);
     }
 
@@ -1433,10 +1944,22 @@ mod tests {
     #[test]
     fn best_split_with_missing_matches_best_split_when_missing_is_identity() {
         let bins = vec![
-            LeafStat { grad: -4.0, hess: 2.0 },
-            LeafStat { grad: -3.0, hess: 2.0 },
-            LeafStat { grad: 4.0, hess: 2.0 },
-            LeafStat { grad: 3.0, hess: 2.0 },
+            LeafStat {
+                grad: -4.0,
+                hess: 2.0,
+            },
+            LeafStat {
+                grad: -3.0,
+                hess: 2.0,
+            },
+            LeafStat {
+                grad: 4.0,
+                hess: 2.0,
+            },
+            LeafStat {
+                grad: 3.0,
+                hess: 2.0,
+            },
         ];
         let (split_at, gain) = best_split(&bins, 1.0).unwrap();
         let (split_at_m, _, gain_m) =
@@ -1450,12 +1973,24 @@ mod tests {
         // Two clean bins, separable; a heavy missing-value mass whose own gradient strongly
         // favors joining the right (positive) side. The router must find `missing_goes_left=false`.
         let bins = vec![
-            LeafStat { grad: -10.0, hess: 5.0 },
-            LeafStat { grad: 10.0, hess: 5.0 },
+            LeafStat {
+                grad: -10.0,
+                hess: 5.0,
+            },
+            LeafStat {
+                grad: 10.0,
+                hess: 5.0,
+            },
         ];
-        let missing = LeafStat { grad: 8.0, hess: 4.0 }; // strongly positive, belongs with the right
+        let missing = LeafStat {
+            grad: 8.0,
+            hess: 4.0,
+        }; // strongly positive, belongs with the right
         let (_, missing_left, _) = best_split_with_missing(&bins, missing, 1.0, 0.0).unwrap();
-        assert!(!missing_left, "missing should route right, its gradient matches the right leaf");
+        assert!(
+            !missing_left,
+            "missing should route right, its gradient matches the right leaf"
+        );
     }
 
     #[test]
@@ -1463,21 +1998,33 @@ mod tests {
         // Feature 0 perfectly separates negative-gradient rows (bin 0) from positive (bin 1);
         // feature 1 is pure noise (same bin for every row, so it can never win). The tree must
         // split on feature 0, and each side's leaf value must be that side's own Newton step.
-        let feature_bins: Vec<Vec<u32>> =
-            vec![vec![0, 0, 1, 1], vec![0, 0, 0, 0]];
+        let feature_bins: Vec<Vec<u32>> = vec![vec![0, 0, 1, 1], vec![0, 0, 0, 0]];
         let grad = vec![-4.0, -3.0, 4.0, 3.0];
         let hess = vec![2.0, 2.0, 2.0, 2.0];
         let rows: Vec<u32> = (0..4).collect();
         let tree = grow_tree(&feature_bins, &grad, &hess, &rows, 2, 1.0, 0.0, 4, 1);
 
-        let TreeNode::Split { feature, bin, left, right, .. } = &tree else {
+        let TreeNode::Split {
+            feature,
+            bin,
+            left,
+            right,
+            ..
+        } = &tree
+        else {
             panic!("expected a split, got a leaf: {tree:?}")
         };
         assert_eq!(*feature, 0);
         assert_eq!(*bin, 0);
 
-        let left_stat = LeafStat { grad: -4.0 - 3.0, hess: 4.0 };
-        let right_stat = LeafStat { grad: 4.0 + 3.0, hess: 4.0 };
+        let left_stat = LeafStat {
+            grad: -4.0 - 3.0,
+            hess: 4.0,
+        };
+        let right_stat = LeafStat {
+            grad: 4.0 + 3.0,
+            hess: 4.0,
+        };
         assert!((left.predict(&[0, 0]) - left_stat.value(1.0)).abs() < 1e-12);
         assert!((right.predict(&[1, 0]) - right_stat.value(1.0)).abs() < 1e-12);
     }
@@ -1503,10 +2050,26 @@ mod tests {
         let n_bins = 3;
 
         let mse = |preds: &[f64]| -> f64 {
-            preds.iter().zip(&y).map(|(&p, &yi)| (p - yi).powi(2)).sum::<f64>() / y.len() as f64
+            preds
+                .iter()
+                .zip(&y)
+                .map(|(&p, &yi)| (p - yi).powi(2))
+                .sum::<f64>()
+                / y.len() as f64
         };
 
-        let model = train_gbm(&feature_bins, &y, n_bins, 1.0, 0.0, 3, 1, 5, 0.5, Loss::Squared);
+        let model = train_gbm(
+            &feature_bins,
+            &y,
+            n_bins,
+            1.0,
+            0.0,
+            3,
+            1,
+            5,
+            0.5,
+            Loss::Squared,
+        );
         assert_eq!(model.trees.len(), 5);
 
         let preds: Vec<f64> = (0..y.len())
@@ -1547,7 +2110,10 @@ mod tests {
         assert_eq!(ensemble.tree_offset.len(), model.trees.len());
         for r in 0..y.len() {
             let row_bins: Vec<u32> = feature_bins.iter().map(|col| col[r]).collect();
-            assert_eq!(model.predict_row(&row_bins), ensemble.predict_row(&row_bins));
+            assert_eq!(
+                model.predict_row(&row_bins),
+                ensemble.predict_row(&row_bins)
+            );
         }
     }
 
@@ -1563,7 +2129,13 @@ mod tests {
             edges.push(sorted[idx.min(n - 1)]);
         }
         col.iter()
-            .map(|&v| if v.is_nan() { MISSING_BIN } else { edges.partition_point(|&e| e < v) as u32 })
+            .map(|&v| {
+                if v.is_nan() {
+                    MISSING_BIN
+                } else {
+                    edges.partition_point(|&e| e < v) as u32
+                }
+            })
             .collect()
     }
 
@@ -1619,11 +2191,14 @@ mod tests {
             seed ^= seed << 17;
             (seed as i64 as f64) / (i64::MAX as f64) * 500.0
         };
-        let columns: Vec<Vec<f64>> =
-            (0..12).map(|_| (0..2000).map(|_| next()).collect()).collect();
+        let columns: Vec<Vec<f64>> = (0..12)
+            .map(|_| (0..2000).map(|_| next()).collect())
+            .collect();
         let n_bins = 32;
-        let sequential: Vec<Vec<u32>> =
-            columns.iter().map(|col| quantile_bin(col, n_bins)).collect();
+        let sequential: Vec<Vec<u32>> = columns
+            .iter()
+            .map(|col| quantile_bin(col, n_bins))
+            .collect();
         let parallel = bin_dataset_parallel(&columns, n_bins);
         assert_eq!(sequential, parallel);
     }
@@ -1638,13 +2213,29 @@ mod tests {
         let y = vec![1.0, 1.2, 0.8, 5.0, 5.1, 4.9, 9.0, 9.2, 8.8];
 
         let mse = |preds: &[f64]| -> f64 {
-            preds.iter().zip(&y).map(|(&p, &yi)| (p - yi).powi(2)).sum::<f64>() / y.len() as f64
+            preds
+                .iter()
+                .zip(&y)
+                .map(|(&p, &yi)| (p - yi).powi(2))
+                .sum::<f64>()
+                / y.len() as f64
         };
 
         // train_gbm_from_raw takes raw_columns by value (it drops its own copy right after
         // binning); this test still needs the columns afterward to bin the SAME rows for
         // prediction, so it passes a clone in.
-        let model = train_gbm_from_raw(raw_columns.clone(), &y, 8, 1.0, 0.0, 3, 1, 8, 0.5, Loss::Squared);
+        let model = train_gbm_from_raw(
+            raw_columns.clone(),
+            &y,
+            8,
+            1.0,
+            0.0,
+            3,
+            1,
+            8,
+            0.5,
+            Loss::Squared,
+        );
         let feature_bins = bin_dataset_parallel(&raw_columns, 8);
         let preds: Vec<f64> = (0..y.len())
             .map(|r| {
@@ -1666,18 +2257,76 @@ mod tests {
         let feature_0: Vec<f64> = vec![0.1, 0.2, 0.15, 5.0, 5.1, 4.9, 9.9, 10.0, 10.1];
         let y: Vec<f64> = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
         let cols = vec![feature_0];
-        let model = train_gbm_from_raw(cols.clone(), &y, 8, 1.0, 0.0, 3, 1, 10, 0.3, Loss::Logistic);
+        let model =
+            train_gbm_from_raw(cols.clone(), &y, 8, 1.0, 0.0, 3, 1, 10, 0.3, Loss::Logistic);
         let bytes = model.to_bytes();
         let model2 = GbmModel::from_bytes(&bytes).unwrap();
 
         let bins = bin_dataset_parallel(&cols, 8);
         for r in 0..y.len() {
             let row_bins: Vec<u32> = bins.iter().map(|col| col[r]).collect();
-            assert_eq!(model.predict_proba_row(&row_bins), model2.predict_proba_row(&row_bins));
+            assert_eq!(
+                model.predict_proba_row(&row_bins),
+                model2.predict_proba_row(&row_bins)
+            );
         }
         assert_eq!(model.learning_rate, model2.learning_rate);
         assert_eq!(model.base_score, model2.base_score);
         assert_eq!(model.loss, model2.loss);
+        assert_eq!(model.trees.len(), model2.trees.len());
+    }
+
+    #[test]
+    fn train_gbm_multiclass_separates_three_well_separated_clusters() {
+        // Three classes, one numeric feature, clusters far apart — should be trivially separable.
+        let feature_0: Vec<f64> = vec![0.0, 0.1, -0.1, 5.0, 5.1, 4.9, 10.0, 10.1, 9.9];
+        let y_class: Vec<u32> = vec![0, 0, 0, 1, 1, 1, 2, 2, 2];
+        let cols = vec![feature_0];
+        let bins = bin_dataset_parallel(&cols, 16);
+        let model = train_gbm_multiclass(&bins, &y_class, 3, 16, 1.0, 0.0, 3, 1, 20, 0.3);
+
+        for (r, &c) in y_class.iter().enumerate() {
+            let row_bins: Vec<u32> = bins.iter().map(|col| col[r]).collect();
+            let proba = model.predict_proba_row(&row_bins);
+            assert_eq!(proba.len(), 3);
+            let sum: f64 = proba.iter().sum();
+            assert!(
+                (sum - 1.0).abs() < 1e-9,
+                "probabilities must sum to 1, got {sum}"
+            );
+            let argmax = proba
+                .iter()
+                .enumerate()
+                .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+                .unwrap()
+                .0;
+            assert_eq!(
+                argmax, c as usize,
+                "row {r}: expected class {c}, got {argmax} ({proba:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn multiclass_gbm_model_round_trips_through_bytes() {
+        let feature_0: Vec<f64> = vec![0.0, 0.1, -0.1, 5.0, 5.1, 4.9, 10.0, 10.1, 9.9];
+        let y_class: Vec<u32> = vec![0, 0, 0, 1, 1, 1, 2, 2, 2];
+        let cols = vec![feature_0];
+        let bins = bin_dataset_parallel(&cols, 16);
+        let model = train_gbm_multiclass(&bins, &y_class, 3, 16, 1.0, 0.0, 3, 1, 10, 0.3);
+
+        let bytes = model.to_bytes();
+        let model2 = MulticlassGbmModel::from_bytes(&bytes).unwrap();
+
+        for r in 0..y_class.len() {
+            let row_bins: Vec<u32> = bins.iter().map(|col| col[r]).collect();
+            assert_eq!(
+                model.predict_proba_row(&row_bins),
+                model2.predict_proba_row(&row_bins)
+            );
+        }
+        assert_eq!(model.learning_rate, model2.learning_rate);
+        assert_eq!(model.base_scores, model2.base_scores);
         assert_eq!(model.trees.len(), model2.trees.len());
     }
 }
