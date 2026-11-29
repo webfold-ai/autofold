@@ -1,7 +1,7 @@
-//! Mixed-precision gradient quantization — the Song δS=0 Lloyd codebook (`Song/BoostKernel.lean`)
+//! Mixed-precision gradient quantization — the Song δS=0 Lloyd codebook (`Song/BoostKernel` (on song's unmerged branch `clay/song-boost-tabular-integer-grid`, `4dec433`))
 //! on boostfold's histogram. The gradient and Hessian ride a `K`-level, data-fit codebook onto the
 //! integer grid, so a feature's per-bin ledger accumulates INTEGERS ([`QLeafStat`]) rather than f64
-//! [`crate::LeafStat`]. Two properties fall out, both proved in Song's `Boost.lean`:
+//! [`crate::LeafStat`]. Two properties fall out, both proved in Song's `Boost.lean`:   CITATION-EXEMPT: `Song/Boost` is on no `song` branch — claim unverified
 //!
 //! * **Bit-exact parallel reduction.** Integer `+` is EXACTLY associative and commutative
 //!   (`hsum_merge_order_free`), so a rayon-parallel histogram lands byte-identical to a serial one,
@@ -64,7 +64,9 @@ pub fn fit(xs: &[f64], k: usize, iters: usize, nmax: i32) -> Codebook {
     // strided sample (Song fits on 65536 points; the codebook is a distribution summary)
     let ns = xs.len().min(65_536);
     let stride = (xs.len() / ns).max(1);
-    let mut sample: Vec<f64> = (0..ns).map(|i| xs[(i * stride).min(xs.len() - 1)]).collect();
+    let mut sample: Vec<f64> = (0..ns)
+        .map(|i| xs[(i * stride).min(xs.len() - 1)])
+        .collect();
     sample.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let m = sample.len();
     // quantile init: the (i+0.5)/K order statistic (levels where the mass is)
@@ -89,17 +91,27 @@ pub fn fit(xs: &[f64], k: usize, iters: usize, nmax: i32) -> Codebook {
         }
     }
     let absmax = levels.iter().fold(0.0f64, |mx, &v| mx.max(v.abs()));
-    let scale = if absmax > 0.0 { absmax / f64::from(nmax) } else { 0.0 };
+    let scale = if absmax > 0.0 {
+        absmax / f64::from(nmax)
+    } else {
+        0.0
+    };
     let inv = if scale > 0.0 { 1.0 / scale } else { 0.0 };
     let codes: Vec<i32> = levels.iter().map(|&v| (v * inv).round() as i32).collect();
-    Codebook { levels, codes, scale }
+    Codebook {
+        levels,
+        codes,
+        scale,
+    }
 }
 
 /// Quantize each value to its nearest level's integer code (Song `cbQuant` — the NB select onto the
 /// grid). The output rides `QLeafStat`'s exact-integer accumulate.
 #[must_use]
 pub fn quantize(xs: &[f64], cb: &Codebook) -> Vec<i32> {
-    xs.iter().map(|&x| cb.codes[assign(x, &cb.levels)]).collect()
+    xs.iter()
+        .map(|&x| cb.codes[assign(x, &cb.levels)])
+        .collect()
 }
 
 /// The integer gradient/Hessian ledger — a **bit-exact** [`Monoid`]. Integer `+` is exactly
@@ -119,13 +131,19 @@ impl Monoid for QLeafStat {
         QLeafStat { grad: 0, hess: 0 }
     }
     fn combine(self, other: Self) -> Self {
-        QLeafStat { grad: self.grad + other.grad, hess: self.hess + other.hess }
+        QLeafStat {
+            grad: self.grad + other.grad,
+            hess: self.hess + other.hess,
+        }
     }
 }
 impl std::ops::Add for QLeafStat {
     type Output = Self;
     fn add(self, o: Self) -> Self {
-        QLeafStat { grad: self.grad + o.grad, hess: self.hess + o.hess }
+        QLeafStat {
+            grad: self.grad + o.grad,
+            hess: self.hess + o.hess,
+        }
     }
 }
 /// Exact histogram subtraction — `parent - left = right`, on ℤ, no rounding (the exact analogue of
@@ -133,7 +151,10 @@ impl std::ops::Add for QLeafStat {
 impl std::ops::Sub for QLeafStat {
     type Output = Self;
     fn sub(self, o: Self) -> Self {
-        QLeafStat { grad: self.grad - o.grad, hess: self.hess - o.hess }
+        QLeafStat {
+            grad: self.grad - o.grad,
+            hess: self.hess - o.hess,
+        }
     }
 }
 
@@ -143,7 +164,10 @@ impl QLeafStat {
     #[inline]
     #[must_use]
     pub fn dequant(&self, scale_g: f64, scale_h: f64) -> LeafStat {
-        LeafStat { grad: self.grad as f64 * scale_g, hess: self.hess as f64 * scale_h }
+        LeafStat {
+            grad: self.grad as f64 * scale_g,
+            hess: self.hess as f64 * scale_h,
+        }
     }
 }
 
@@ -161,7 +185,13 @@ pub fn quantized_histogram(
     assert_eq!(bin_ids.len(), qhess.len());
     let mut t: Table<u32, QLeafStat, Regen<u32>> = Table::coordinate_with_capacity(n_bins as usize);
     for i in 0..bin_ids.len() {
-        t.accumulate(bin_ids[i], QLeafStat { grad: i64::from(qgrad[i]), hess: i64::from(qhess[i]) });
+        t.accumulate(
+            bin_ids[i],
+            QLeafStat {
+                grad: i64::from(qgrad[i]),
+                hess: i64::from(qhess[i]),
+            },
+        );
     }
     t
 }
@@ -177,7 +207,12 @@ pub fn dense_dequant(
     scale_h: f64,
 ) -> Vec<LeafStat> {
     (0..num_bins)
-        .map(|b| hist.get(&b).copied().unwrap_or_default().dequant(scale_g, scale_h))
+        .map(|b| {
+            hist.get(&b)
+                .copied()
+                .unwrap_or_default()
+                .dequant(scale_g, scale_h)
+        })
         .collect()
 }
 
@@ -202,7 +237,9 @@ mod tests {
     fn quant_histogram_bit_exact_across_partitions() {
         let n = 200_000usize;
         let grad: Vec<f64> = (0..n).map(|i| (i as f64 * 0.0007).sin()).collect();
-        let hess: Vec<f64> = (0..n).map(|i| 0.25 * (1.0 - (i % 11) as f64 / 12.0)).collect();
+        let hess: Vec<f64> = (0..n)
+            .map(|i| 0.25 * (1.0 - (i % 11) as f64 / 12.0))
+            .collect();
         let bins: Vec<u32> = (0..n).map(|i| (i % 64) as u32).collect();
         let cbg = fit(&grad, 16, 8, 127);
         let cbh = fit(&hess, 16, 8, 127);
@@ -214,7 +251,11 @@ mod tests {
         let h2 = quantized_histogram(&bins[mid..], &qg[mid..], &qh[mid..], 64);
         for b in 0..64u32 {
             let s = serial.get(&b).copied().unwrap_or_default();
-            let m = h1.get(&b).copied().unwrap_or_default().combine(h2.get(&b).copied().unwrap_or_default());
+            let m = h1
+                .get(&b)
+                .copied()
+                .unwrap_or_default()
+                .combine(h2.get(&b).copied().unwrap_or_default());
             assert_eq!(s, m, "bin {b}: int histogram must be order-exact");
         }
     }

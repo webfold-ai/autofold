@@ -89,6 +89,7 @@ fn main() {
                     admitted += 1;
                     if class == *true_class { correct += 1; }
                 }
+                Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide never returns Score or Noul"),
                 Decision::Deopt => { deopted += 1; }
             }
         }

@@ -2,17 +2,21 @@
 //! the fold ecosystem, with its distillation model swapped for `boostfold`'s own GBM.
 //!
 //! Auto's pipeline has three separable roles this crate keeps separate on purpose:
-//! 1. **The admission guard** (`guardfold::Guard`) — a distribution-free, exchangeability-
+//! 1. **The admission guard** (`crate::Guard`) — a distribution-free, exchangeability-
 //!    conditional coverage test over a trigram-Jaccard distance. NOT touched here: swapping a
 //!    learned model in for that test would silently drop the coverage guarantee (a GBM's output
 //!    is a probability, not a calibrated nonconformity score). Class-agnostic by construction — a
 //!    3-class ticket router calibrates the exact same way a binary drift-guard does.
 //! 2. **The distillation model** — Auto's own choice is a sklearn decision tree / small MLP over
-//!    hashed-trigram-bucket features (its ADR-0009 featurizer, implemented below from the published ADR). THIS
-//!    is where "offload the LLM's job to a GBM" lands: `boostfold`'s already-proven, already-
-//!    measured `Loss::Logistic` engine plays that role instead, one-vs-rest across however many
+//!    hashed-trigram-bucket features (its ADR-0009 featurizer, reproduced verbatim below). THIS
+//!    is where "offload the LLM's job to a GBM" lands: `boostfold`'s joint K-class softmax engine
+//!    (`train_gbm_multiclass`/[`MulticlassGbmModel`]) plays that role instead, across however many
 //!    classes the witness set names (Auto's own flagship task, ticket-triage, is 3-class:
-//!    billing/bug/feature — this crate is no longer binary-only, matching that shape).
+//!    billing/bug/feature — this crate is no longer binary-only, matching that shape). A joint
+//!    softmax over one shared set of per-round trees, not independent one-vs-rest binary GBMs —
+//!    the per-class outputs come from ONE distribution that sums to 1 by construction
+//!    ([`boostfold::MulticlassGbmModel::predict_proba_row`]'s softmax), which one-vs-rest's
+//!    independent binary probabilities never guaranteed.
 //! 3. **The judge role** (Auto's ADR-0021 judged differential) is the SAME slot as (2): a
 //!    classifier predicting "accept" from witnessed (divergent-pair, accept/reject) observations.
 //!
@@ -30,15 +34,42 @@
 //! probabilities)**, never both, and the GBM is never asked to cover a request the guard didn't
 //! already vouch for.
 
-use boostfold::{apply_quantile_edges, bin_dataset_parallel, fit_quantile_edges, train_gbm, GbmModel, Loss};
+
+use boostfold::{
+    apply_quantile_edges, bin_dataset_parallel, fit_quantile_edges, train_gbm_multiclass,
+    MulticlassGbmModel,
+};
 use guardfold::guard::{fnv1a32, Guard, Sketch};
 
+pub mod action;
 pub mod artifact;
 pub mod contract;
+pub mod derive;
+pub mod dual;
+pub mod episode;
+pub mod flow;
+/// The admission guard, owned by `guardfold`; re-exported so `autofold::guard` keeps resolving.
+pub use guardfold::guard;
+pub mod interpose;
+pub mod label;
 pub mod ledger;
+pub mod preference;
 pub mod ratchet;
+pub mod resolve;
+pub mod route;
+pub mod scorecard;
+pub mod select;
+/// The switchyard, owned by `guardfold`; re-exported so `autofold::switchyard` keeps resolving.
+pub use guardfold::switchyard;
 pub mod synth;
+pub mod template;
+pub mod tool;
 pub mod trace;
+pub mod transcript;
+pub mod tune;
+pub mod witness;
+
+pub use dual::{ConsensusVerdict, DualConfig, DualEngine, OrderReaders};
 
 /// One recorded observation: the request/response text and which of `n_classes` outcomes the
 /// reference (an LLM call, a human reaction, whatever recorded it) resolved to — Auto's
@@ -91,22 +122,37 @@ impl Default for DistillConfig {
     }
 }
 
-/// The ADR-0009 featurizer, implemented from the published specification: lowercase text, sliding 3-byte window, FNV-1a-32 hash,
-/// `hash % n_buckets`, occurrence COUNT as the feature value (not a 0/1 presence bit — a repeated
-/// trigram is a stronger signal). The SAME hash `guardfold::Sketch` uses, so a witness's guard
-/// membership and its GBM features are readings of the one fingerprint, not two.
+/// Word-unigram (bag-of-words) featurizer, `guard::words`/`Sketch::of`'s own tokenization —
+/// not Auto's original ADR-0009 char-trigram bucketing, and not word-bigrams either; see
+/// `guard::Sketch`'s doc for the measured reason both moved together and why bigrams were tried
+/// and dropped. `hash % n_buckets`, occurrence COUNT as the feature value (not a 0/1 presence bit
+/// — a repeated word is a stronger signal). The SAME hash AND the same tokenization
+/// `guard::Sketch` uses, so a witness's guard membership and its GBM features are readings
+/// of the one fingerprint, not two.
 #[must_use]
 pub fn featurize(text: &str, n_buckets: usize) -> Vec<f64> {
     let mut counts = vec![0.0f64; n_buckets];
-    let lower = text.to_lowercase();
-    let bytes = lower.as_bytes();
-    if bytes.len() >= 3 {
-        for i in 0..=bytes.len() - 3 {
-            let bucket = (fnv1a32(&bytes[i..i + 3]) as usize) % n_buckets;
-            counts[bucket] += 1.0;
-        }
+    for w in guard::words(text) {
+        counts[(fnv1a32(w.as_bytes()) as usize) % n_buckets] += 1.0;
     }
     counts
+}
+
+/// Where [`AutoUnit::distill`] cuts a witness set into fit and holdout portions: everything before
+/// the returned index is fitted on, everything from it is held back.
+///
+/// Public, and used by both `distill` and [`crate::label::majority_baseline`], so a baseline
+/// is scored on the *identical* split rather than on a re-derivation of the formula that could
+/// drift from it. The split is **positional, not shuffled** — see
+/// [`crate::label::Rubric::witnesses`] for why that makes witness ORDER a correctness
+/// concern rather than a cosmetic one.
+///
+/// Callers reach this only with `n >= 2`; `distill` returns [`DistillError::FewerThanTwoClasses`]
+/// for a single witness before any split is attempted.
+#[must_use]
+pub fn holdout_cut(n: usize, holdout_frac: f64) -> usize {
+    let cut = ((n as f64) * (1.0 - holdout_frac)).floor() as usize;
+    cut.clamp(1, n.saturating_sub(1).max(1))
 }
 
 /// Why [`AutoUnit::distill`] refused to produce a unit — an honest refusal, not a worse artifact.
@@ -117,18 +163,22 @@ pub enum DistillError {
     /// Fewer than two distinct classes named across the witness set — nothing to discriminate.
     FewerThanTwoClasses,
     /// Held-back generalization accuracy fell below the declared floor.
-    BelowAccuracyFloor { measured: f64, required: f64, holdout_n: usize },
+    BelowAccuracyFloor {
+        measured: f64,
+        required: f64,
+        holdout_n: usize,
+    },
     /// [`AutoUnit::from_bytes`] read a malformed or truncated buffer.
     Corrupt(String),
 }
 
-/// A distilled unit: the calibrated guard plus one GBM per class (one-vs-rest), built from the
-/// SAME witness set in one pass — the guard reads the witnesses' sketches, the classifiers read
-/// their hashed-trigram features; neither is a fresh re-derivation of the other.
+/// A distilled unit: the calibrated guard plus one joint K-class softmax GBM, built from the SAME
+/// witness set in one pass — the guard reads the witnesses' sketches, the model reads their
+/// hashed-trigram features; neither is a fresh re-derivation of the other.
 #[derive(Debug)]
 pub struct AutoUnit {
     guard: Guard,
-    classifiers: Vec<GbmModel>, // index = class id
+    model: MulticlassGbmModel,
     edges: Vec<Vec<f64>>,
     n_buckets: usize,
     /// `Some(accuracy)` if a holdout check ran and passed; `None` if `holdout_frac == 0.0`.
@@ -136,50 +186,115 @@ pub struct AutoUnit {
 }
 
 /// The runtime decision Auto's own tiered runtime makes, restood: never both admit-and-deopt.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// [`Decision::FastPath`] is this crate's original Choice-shaped read (argmax only); [`Decision::Score`]
+/// and [`Decision::Noul`] are TypeSafe's other two System One primitives read off the SAME
+/// underlying distribution (`TYPESAFE-API.md` §2) — see [`AutoUnit::decide_score`]/
+/// [`AutoUnit::decide_noul`]. Not `Copy` (Score/Noul carry a `Vec<f64>`); every existing
+/// `Decision::FastPath`/`Decision::Deopt` call site already consumes the value once per match, so
+/// this cost nothing at existing call sites.
+#[derive(Debug, Clone, PartialEq)]
 pub enum Decision {
     /// The guard tripped: this request wasn't close enough to any witness. Fall back to the real
     /// agent/LLM — this crate never guesses here, by construction.
     Deopt,
-    /// The guard admitted: read the distilled GBM instead of calling the LLM — the argmax class
-    /// over one-vs-rest probabilities, carrying that class's own calibrated probability.
+    /// The guard admitted: read the distilled model instead of calling the LLM — the argmax class
+    /// over the joint softmax distribution, carrying that class's own calibrated probability.
     FastPath { class: usize, proba: f64 },
+    /// TypeSafe's Score primitive (`TYPESAFE-API.md` §2.2): class index IS the ordered level
+    /// number, `score = Σ level × P(level)`, `confidence` derived from the distribution's shape.
+    Score {
+        score: f64,
+        probabilities: Vec<f64>,
+        confidence: f64,
+    },
+    /// TypeSafe's Noul primitive (`TYPESAFE-API.md` §2.3): the single probability of the "yes"
+    /// class (class `1`) in a strictly two-class unit. No `confidence` field, matching TypeSafe's
+    /// own rationale — a two-outcome distribution is already fully described by one number.
+    Noul { noul: f64 },
 }
 
-/// Train one one-vs-rest GBM per class plus its shared quantile-bin edges, and return per-witness
+/// TypeSafe leaves `confidence`'s exact formula undefined by design — "a convenient measure that
+/// fits most use-cases... you are not locked into their definition" (`TYPESAFE-API.md` §4). This
+/// crate's choice: one minus Shannon entropy normalized by its max (`ln(n_classes)`), so a fully
+/// concentrated distribution reads `1.0` and a uniform one reads `0.0` — a direct implementation
+/// of TypeSafe's own "concentrated = confident, spread = uncertain" description, and (unlike
+/// TypeSafe's undisclosed formula) independently checkable from `probabilities` alone.
+#[must_use]
+fn confidence_from(probabilities: &[f64]) -> f64 {
+    let n = probabilities.len();
+    if n < 2 {
+        return 1.0;
+    }
+    let entropy: f64 = probabilities
+        .iter()
+        .filter(|&&p| p > 0.0)
+        .map(|&p| -p * p.ln())
+        .sum();
+    (1.0 - entropy / (n as f64).ln()).clamp(0.0, 1.0)
+}
+
+/// Train the joint K-class softmax GBM plus its shared quantile-bin edges, and return per-witness
 /// class predictions for a holdout-accuracy check — the one training routine both the gate-check
 /// pass and the final full-data pass call, so they can never silently diverge in method.
-fn train_one_vs_rest(
+fn train_multiclass(
     witnesses: &[&Witness],
     n_classes: usize,
     cfg: &DistillConfig,
-) -> (Vec<GbmModel>, Vec<Vec<f64>>) {
-    let feats: Vec<Vec<f64>> = witnesses.iter().map(|w| featurize(&w.text, cfg.n_buckets)).collect();
-    let n = feats.len();
-    let cols: Vec<Vec<f64>> = (0..cfg.n_buckets).map(|j| (0..n).map(|i| feats[i][j]).collect()).collect();
-    let edges: Vec<Vec<f64>> = cols.iter().map(|c| fit_quantile_edges(c, cfg.n_bins)).collect();
-    let bins = bin_dataset_parallel(&cols, cfg.n_bins);
-
-    let classifiers: Vec<GbmModel> = (0..n_classes)
-        .map(|c| {
-            let labels: Vec<f64> = witnesses.iter().map(|w| f64::from(w.class == c)).collect();
-            train_gbm(&bins, &labels, cfg.n_bins, 1.0, 0.0, cfg.max_depth, 1, cfg.n_rounds, cfg.learning_rate, Loss::Logistic)
-        })
+) -> (MulticlassGbmModel, Vec<Vec<f64>>) {
+    let feats: Vec<Vec<f64>> = witnesses
+        .iter()
+        .map(|w| featurize(&w.text, cfg.n_buckets))
         .collect();
+    let n = feats.len();
+    let cols: Vec<Vec<f64>> = (0..cfg.n_buckets)
+        .map(|j| (0..n).map(|i| feats[i][j]).collect())
+        .collect();
+    let edges: Vec<Vec<f64>> = cols
+        .iter()
+        .map(|c| fit_quantile_edges(c, cfg.n_bins))
+        .collect();
+    let bins = bin_dataset_parallel(&cols, cfg.n_bins);
+    let y_class: Vec<u32> = witnesses.iter().map(|w| w.class as u32).collect();
 
-    (classifiers, edges)
+    let model = train_gbm_multiclass(
+        &bins,
+        &y_class,
+        n_classes,
+        cfg.n_bins,
+        1.0,
+        0.0,
+        cfg.max_depth,
+        1,
+        cfg.n_rounds,
+        cfg.learning_rate,
+    );
+
+    (model, edges)
 }
 
-fn predict_class(classifiers: &[GbmModel], edges: &[Vec<f64>], text: &str, n_buckets: usize) -> (usize, f64) {
+/// The full per-class probability map for one row — the shape TypeSafe's Choice/Score primitives
+/// require (`TYPESAFE-API.md` §2.1/§2.2: "every option → probability; sums to 1"), which the
+/// original one-vs-rest argmax-only read discarded.
+fn predict_probs(
+    model: &MulticlassGbmModel,
+    edges: &[Vec<f64>],
+    text: &str,
+    n_buckets: usize,
+) -> Vec<f64> {
     let feat = featurize(text, n_buckets);
-    let row_bins: Vec<u32> =
-        (0..n_buckets).map(|j| apply_quantile_edges(&[feat[j]], &edges[j])[0]).collect();
-    classifiers
+    let row_bins: Vec<u32> = (0..n_buckets)
+        .map(|j| apply_quantile_edges(&[feat[j]], &edges[j])[0])
+        .collect();
+    model.predict_proba_row(&row_bins)
+}
+
+fn argmax(probabilities: &[f64]) -> (usize, f64) {
+    probabilities
         .iter()
+        .copied()
         .enumerate()
-        .map(|(c, m)| (c, m.predict_proba_row(&row_bins)))
         .max_by(|a, b| a.1.partial_cmp(&b.1).expect("probabilities are never NaN"))
-        .expect("classifiers is never empty when this is called")
+        .expect("probabilities is never empty when this is called")
 }
 
 impl AutoUnit {
@@ -192,19 +307,26 @@ impl AutoUnit {
             return Err(DistillError::NoWitnesses);
         }
         let n_classes = witnesses.iter().map(|w| w.class).max().unwrap_or(0) + 1;
-        if witnesses.iter().map(|w| w.class).collect::<std::collections::BTreeSet<_>>().len() < 2 {
+        if witnesses
+            .iter()
+            .map(|w| w.class)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            < 2
+        {
             return Err(DistillError::FewerThanTwoClasses);
         }
 
         let holdout_accuracy = if cfg.holdout_frac > 0.0 {
-            let cut = ((witnesses.len() as f64) * (1.0 - cfg.holdout_frac)).floor() as usize;
-            let cut = cut.clamp(1, witnesses.len() - 1);
+            let cut = holdout_cut(witnesses.len(), cfg.holdout_frac);
             let (fit_set, held_set) = witnesses.split_at(cut);
             let fit_refs: Vec<&Witness> = fit_set.iter().collect();
-            let (classifiers, edges) = train_one_vs_rest(&fit_refs, n_classes, cfg);
+            let (model, edges) = train_multiclass(&fit_refs, n_classes, cfg);
             let correct = held_set
                 .iter()
-                .filter(|w| predict_class(&classifiers, &edges, &w.text, cfg.n_buckets).0 == w.class)
+                .filter(|w| {
+                    argmax(&predict_probs(&model, &edges, &w.text, cfg.n_buckets)).0 == w.class
+                })
                 .count();
             let measured = correct as f64 / held_set.len() as f64;
             if measured < cfg.min_holdout_accuracy {
@@ -225,19 +347,78 @@ impl AutoUnit {
         let sketches: Vec<Sketch> = witnesses.iter().map(|w| Sketch::of(&w.text)).collect();
         let guard = Guard::calibrate(sketches, cfg.alpha_milli);
         let all_refs: Vec<&Witness> = witnesses.iter().collect();
-        let (classifiers, edges) = train_one_vs_rest(&all_refs, n_classes, cfg);
+        let (model, edges) = train_multiclass(&all_refs, n_classes, cfg);
 
-        Ok(AutoUnit { guard, classifiers, edges, n_buckets: cfg.n_buckets, holdout_accuracy })
+        Ok(AutoUnit {
+            guard,
+            model,
+            edges,
+            n_buckets: cfg.n_buckets,
+            holdout_accuracy,
+        })
     }
 
     /// The request-time decision: admit-then-read, or trip-then-deopt, never a blend of both.
+    /// TypeSafe's Choice-shaped read (argmax only) — see [`Self::probabilities`] for the full map,
+    /// or [`Self::decide_score`]/[`Self::decide_noul`] for the other two System One primitives.
     #[must_use]
     pub fn decide(&self, text: &str) -> Decision {
-        if !self.guard.admits(&Sketch::of(text)) {
+        let Some(probabilities) = self.probabilities(text) else {
             return Decision::Deopt;
-        }
-        let (class, proba) = predict_class(&self.classifiers, &self.edges, text, self.n_buckets);
+        };
+        let (class, proba) = argmax(&probabilities);
         Decision::FastPath { class, proba }
+    }
+
+    /// The full per-class probability map — TypeSafe's Choice/Score primitives' "every option →
+    /// probability; sums to 1" shape (`TYPESAFE-API.md` §2.1/§2.2), which [`Self::decide`]'s
+    /// argmax-only [`Decision::FastPath`] discards. `None` when the guard trips — never a guessed
+    /// distribution for a request the guard didn't vouch for.
+    #[must_use]
+    pub fn probabilities(&self, text: &str) -> Option<Vec<f64>> {
+        if !self.guard.admits(&Sketch::of(text)) {
+            return None;
+        }
+        Some(predict_probs(
+            &self.model,
+            &self.edges,
+            text,
+            self.n_buckets,
+        ))
+    }
+
+    /// TypeSafe's Score primitive (`TYPESAFE-API.md` §2.2): treats the class index as an ordered
+    /// level number and reads `score = Σ level × P(level)` off the SAME distribution `decide`
+    /// uses — only sensible when witness classes were assigned in low→high order. `None` when the
+    /// guard trips.
+    #[must_use]
+    pub fn decide_score(&self, text: &str) -> Option<Decision> {
+        let probabilities = self.probabilities(text)?;
+        let score = probabilities
+            .iter()
+            .enumerate()
+            .map(|(level, &p)| level as f64 * p)
+            .sum();
+        let confidence = confidence_from(&probabilities);
+        Some(Decision::Score {
+            score,
+            probabilities,
+            confidence,
+        })
+    }
+
+    /// TypeSafe's Noul primitive (`TYPESAFE-API.md` §2.3): the single "yes" (class `1`)
+    /// probability. `None` when the guard trips, OR when this unit wasn't distilled on exactly
+    /// two classes — Noul is a genuinely binary read, not a >2-class distribution collapsed down.
+    #[must_use]
+    pub fn decide_noul(&self, text: &str) -> Option<Decision> {
+        if self.n_classes() != 2 {
+            return None;
+        }
+        let probabilities = self.probabilities(text)?;
+        Some(Decision::Noul {
+            noul: probabilities[1],
+        })
     }
 
     #[must_use]
@@ -253,7 +434,7 @@ impl AutoUnit {
 
     #[must_use]
     pub fn n_classes(&self) -> usize {
-        self.classifiers.len()
+        self.model.trees.len()
     }
 
     /// Hand-rolled serialization (no serde): the whole unit is data (guard witnesses, GBM trees,
@@ -266,12 +447,9 @@ impl AutoUnit {
         out.extend_from_slice(&(guard_bytes.len() as u32).to_le_bytes());
         out.extend_from_slice(&guard_bytes);
 
-        out.extend_from_slice(&(self.classifiers.len() as u32).to_le_bytes());
-        for c in &self.classifiers {
-            let cb = c.to_bytes();
-            out.extend_from_slice(&(cb.len() as u32).to_le_bytes());
-            out.extend_from_slice(&cb);
-        }
+        let model_bytes = self.model.to_bytes();
+        out.extend_from_slice(&(model_bytes.len() as u32).to_le_bytes());
+        out.extend_from_slice(&model_bytes);
 
         out.extend_from_slice(&(self.edges.len() as u32).to_le_bytes());
         for col in &self.edges {
@@ -315,16 +493,12 @@ impl AutoUnit {
         let guard = Guard::from_bytes(&bytes[pos..pos + guard_len])?;
         pos += guard_len;
 
-        let n_classifiers = read_u32(bytes, &mut pos)? as usize;
-        let mut classifiers = Vec::with_capacity(n_classifiers);
-        for _ in 0..n_classifiers {
-            let clen = read_u32(bytes, &mut pos)? as usize;
-            if pos + clen > bytes.len() {
-                return Err("AutoUnit::from_bytes: truncated classifier bytes".to_string());
-            }
-            classifiers.push(GbmModel::from_bytes(&bytes[pos..pos + clen])?);
-            pos += clen;
+        let model_len = read_u32(bytes, &mut pos)? as usize;
+        if pos + model_len > bytes.len() {
+            return Err("AutoUnit::from_bytes: truncated model bytes".to_string());
         }
+        let model = MulticlassGbmModel::from_bytes(&bytes[pos..pos + model_len])?;
+        pos += model_len;
 
         let n_edge_cols = read_u32(bytes, &mut pos)? as usize;
         let mut edges = Vec::with_capacity(n_edge_cols);
@@ -356,7 +530,13 @@ impl AutoUnit {
             None
         };
 
-        Ok(AutoUnit { guard, classifiers, edges, n_buckets, holdout_accuracy })
+        Ok(AutoUnit {
+            guard,
+            model,
+            edges,
+            n_buckets,
+            holdout_accuracy,
+        })
     }
 }
 
@@ -370,16 +550,46 @@ mod tests {
     /// one-vs-rest machinery on the smallest nontrivial case.
     fn refund_witnesses() -> Vec<Witness> {
         vec![
-            Witness { text: "I would like a refund for order 1029".into(), class: 1 },
-            Witness { text: "please refund my purchase, order 5521".into(), class: 1 },
-            Witness { text: "can I get my money back for order 88".into(), class: 1 },
-            Witness { text: "refund request for order number 771".into(), class: 1 },
-            Witness { text: "I want a refund on order 42".into(), class: 1 },
-            Witness { text: "what is the status of my order 1029".into(), class: 0 },
-            Witness { text: "when will order 5521 ship".into(), class: 0 },
-            Witness { text: "can you track order 88 for me".into(), class: 0 },
-            Witness { text: "update the shipping address for order 771".into(), class: 0 },
-            Witness { text: "what items are in order 42".into(), class: 0 },
+            Witness {
+                text: "I would like a refund for order 1029".into(),
+                class: 1,
+            },
+            Witness {
+                text: "please refund my purchase, order 5521".into(),
+                class: 1,
+            },
+            Witness {
+                text: "can I get my money back for order 88".into(),
+                class: 1,
+            },
+            Witness {
+                text: "refund request for order number 771".into(),
+                class: 1,
+            },
+            Witness {
+                text: "I want a refund on order 42".into(),
+                class: 1,
+            },
+            Witness {
+                text: "what is the status of my order 1029".into(),
+                class: 0,
+            },
+            Witness {
+                text: "when will order 5521 ship".into(),
+                class: 0,
+            },
+            Witness {
+                text: "can you track order 88 for me".into(),
+                class: 0,
+            },
+            Witness {
+                text: "update the shipping address for order 771".into(),
+                class: 0,
+            },
+            Witness {
+                text: "what items are in order 42".into(),
+                class: 0,
+            },
         ]
     }
 
@@ -390,31 +600,85 @@ mod tests {
         const BUG: usize = 1;
         const FEATURE: usize = 2;
         vec![
-            Witness { text: "why was I charged twice for my subscription this month".into(), class: BILLING },
-            Witness { text: "my invoice shows the wrong amount, please fix billing".into(), class: BILLING },
-            Witness { text: "I want a refund on my last payment, overcharged".into(), class: BILLING },
-            Witness { text: "the credit card on file is being billed incorrectly".into(), class: BILLING },
-            Witness { text: "the app crashes every time I open the settings page".into(), class: BUG },
-            Witness { text: "clicking save throws an error and loses my changes".into(), class: BUG },
-            Witness { text: "the page is completely broken on mobile, nothing loads".into(), class: BUG },
-            Witness { text: "getting a 500 error whenever I try to upload a file".into(), class: BUG },
-            Witness { text: "it would be great if you added dark mode support".into(), class: FEATURE },
-            Witness { text: "please add the ability to export data as CSV".into(), class: FEATURE },
-            Witness { text: "can you add a keyboard shortcut for search".into(), class: FEATURE },
-            Witness { text: "requesting support for two factor authentication".into(), class: FEATURE },
+            Witness {
+                text: "why was I charged twice for my subscription this month".into(),
+                class: BILLING,
+            },
+            Witness {
+                text: "my invoice shows the wrong amount, please fix billing".into(),
+                class: BILLING,
+            },
+            Witness {
+                text: "I want a refund on my last payment, overcharged".into(),
+                class: BILLING,
+            },
+            Witness {
+                text: "the credit card on file is being billed incorrectly".into(),
+                class: BILLING,
+            },
+            Witness {
+                text: "the app crashes every time I open the settings page".into(),
+                class: BUG,
+            },
+            Witness {
+                text: "clicking save throws an error and loses my changes".into(),
+                class: BUG,
+            },
+            Witness {
+                text: "the page is completely broken on mobile, nothing loads".into(),
+                class: BUG,
+            },
+            Witness {
+                text: "getting a 500 error whenever I try to upload a file".into(),
+                class: BUG,
+            },
+            Witness {
+                text: "it would be great if you added dark mode support".into(),
+                class: FEATURE,
+            },
+            Witness {
+                text: "please add the ability to export data as CSV".into(),
+                class: FEATURE,
+            },
+            Witness {
+                text: "can you add a keyboard shortcut for search".into(),
+                class: FEATURE,
+            },
+            Witness {
+                text: "requesting support for two factor authentication".into(),
+                class: FEATURE,
+            },
         ]
     }
 
     #[test]
     fn near_paraphrase_of_a_witnessed_family_admits_and_predicts_correctly() {
-        let unit = AutoUnit::distill(&refund_witnesses(), &DistillConfig { alpha_milli: 200, ..Default::default() }).unwrap();
+        let unit = AutoUnit::distill(
+            &refund_witnesses(),
+            &DistillConfig {
+                alpha_milli: 200,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         match unit.decide("I need a refund for order 9981") {
-            Decision::FastPath { class, .. } => assert_eq!(class, 1, "a refund-shaped request should route to class 1"),
-            Decision::Deopt => panic!("a near-paraphrase of witnessed refund requests should be admitted"),
+            Decision::FastPath { class, .. } => {
+                assert_eq!(class, 1, "a refund-shaped request should route to class 1")
+            }
+            Decision::Deopt => {
+                panic!("a near-paraphrase of witnessed refund requests should be admitted")
+            }
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide() only"),
         }
         match unit.decide("please track my order 9981 for me") {
-            Decision::FastPath { class, .. } => assert_eq!(class, 0, "a tracking-shaped request should route to class 0"),
-            Decision::Deopt => panic!("a near-paraphrase of witnessed tracking requests should be admitted"),
+            Decision::FastPath { class, .. } => assert_eq!(
+                class, 0,
+                "a tracking-shaped request should route to class 0"
+            ),
+            Decision::Deopt => {
+                panic!("a near-paraphrase of witnessed tracking requests should be admitted")
+            }
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide() only"),
         }
     }
 
@@ -422,18 +686,37 @@ mod tests {
     fn genuinely_novel_request_trips_the_guard_not_guessed_by_the_gbm() {
         let unit = AutoUnit::distill(&refund_witnesses(), &DistillConfig::default()).unwrap();
         let d = unit.decide("I forgot my password, please help me reset my account credentials");
-        assert_eq!(d, Decision::Deopt, "an out-of-family request must deopt, never be guessed");
+        assert_eq!(
+            d,
+            Decision::Deopt,
+            "an out-of-family request must deopt, never be guessed"
+        );
     }
 
     #[test]
     fn empty_witness_set_refuses_rather_than_producing_a_useless_unit() {
-        assert_eq!(AutoUnit::distill(&[], &DistillConfig::default()).unwrap_err(), DistillError::NoWitnesses);
+        assert_eq!(
+            AutoUnit::distill(&[], &DistillConfig::default()).unwrap_err(),
+            DistillError::NoWitnesses
+        );
     }
 
     #[test]
     fn single_class_witness_set_refuses() {
-        let w = vec![Witness { text: "always the same thing".into(), class: 0 }, Witness { text: "still the same thing".into(), class: 0 }];
-        assert_eq!(AutoUnit::distill(&w, &DistillConfig::default()).unwrap_err(), DistillError::FewerThanTwoClasses);
+        let w = vec![
+            Witness {
+                text: "always the same thing".into(),
+                class: 0,
+            },
+            Witness {
+                text: "still the same thing".into(),
+                class: 0,
+            },
+        ];
+        assert_eq!(
+            AutoUnit::distill(&w, &DistillConfig::default()).unwrap_err(),
+            DistillError::FewerThanTwoClasses
+        );
     }
 
     #[test]
@@ -443,14 +726,17 @@ mod tests {
         match unit.decide("I got double charged on my card, why?") {
             Decision::FastPath { class, .. } => assert_eq!(class, 0, "billing-shaped -> class 0"),
             Decision::Deopt => panic!("a billing paraphrase should admit"),
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide() only"),
         }
         match unit.decide("the settings page throws an error and crashes") {
             Decision::FastPath { class, .. } => assert_eq!(class, 1, "bug-shaped -> class 1"),
             Decision::Deopt => panic!("a bug paraphrase should admit"),
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide() only"),
         }
         match unit.decide("could you add support for dark mode please") {
             Decision::FastPath { class, .. } => assert_eq!(class, 2, "feature-shaped -> class 2"),
             Decision::Deopt => panic!("a feature paraphrase should admit"),
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide() only"),
         }
     }
 
@@ -458,14 +744,22 @@ mod tests {
     fn holdout_gate_refuses_when_floor_is_unreachable() {
         // An impossibly strict floor (100% on a held-back split of a tiny, noisy-by-construction
         // witness set) must refuse rather than silently ship a unit that doesn't clear it.
-        let cfg = DistillConfig { holdout_frac: 0.5, min_holdout_accuracy: 1.01, ..Default::default() };
+        let cfg = DistillConfig {
+            holdout_frac: 0.5,
+            min_holdout_accuracy: 1.01,
+            ..Default::default()
+        };
         let err = AutoUnit::distill(&refund_witnesses(), &cfg).unwrap_err();
         assert!(matches!(err, DistillError::BelowAccuracyFloor { .. }));
     }
 
     #[test]
     fn holdout_gate_passes_and_reports_accuracy_when_floor_is_reasonable() {
-        let cfg = DistillConfig { holdout_frac: 0.3, min_holdout_accuracy: 0.0, ..Default::default() };
+        let cfg = DistillConfig {
+            holdout_frac: 0.3,
+            min_holdout_accuracy: 0.0,
+            ..Default::default()
+        };
         let unit = AutoUnit::distill(&ticket_witnesses(), &cfg).unwrap();
         assert!(unit.holdout_accuracy().is_some());
     }

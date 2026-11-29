@@ -1,6 +1,6 @@
 # Third-party dependency licences
 
-This table lists every package in the committed `Cargo.lock` (36 packages: the 2 workspace crates and 34 dependencies), with the licence each package declares in its `Cargo.toml` and where it comes from.
+This table lists every package in the committed `Cargo.lock` (40 packages: the 2 workspace crates and 38 dependencies), with the licence each package declares in its `Cargo.toml` and where it comes from.
 
 Produced on the build box (cargo 1.97.0) from the committed lockfile with:
 
@@ -13,9 +13,10 @@ cargo tree --locked --workspace --all-features --target all -e normal,build,dev 
 Every dependency is available under MIT, Apache-2.0, Unlicense, CC0-1.0 or MIT-0 terms; there is no copyleft dependency.
 
 | package | version | licence | source |
-|  |  |  | crates.io |
+|---|---|---|---|
 | aho-corasick | 1.1.5 | Unlicense OR MIT | crates.io |
-| apeiron | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/apeiron @ 85b404b8 |
+| apeiron | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/apeiron @ b101b156 |
+| apeiron | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/apeiron @ e8dab3e1 |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 | crates.io |
 | autofold | 0.1.0 | Apache-2.0 | this workspace |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | crates.io |
@@ -49,4 +50,6 @@ Every dependency is available under MIT, Apache-2.0, Unlicense, CC0-1.0 or MIT-0
 | shlex | 2.0.1 | MIT OR Apache-2.0 | crates.io |
 | syn | 3.0.10 | MIT OR Apache-2.0 | crates.io |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | crates.io |
+| wirefold_derive | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/wirefold @ fdbad94b |
+| wirefold | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/wirefold @ fdbad94b |
 | zmij | 1.0.23 | MIT | crates.io |

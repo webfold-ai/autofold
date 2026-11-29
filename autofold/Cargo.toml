@@ -16,6 +16,7 @@ apeiron.workspace = true
 # their independent releases are still in preparation -- see docs/DELAYED_DEPENDENCIES.md. Using
 # the upstream, widely-audited crates.io equivalents here in the meantime.
 blake3 = "1"
+wirefold.workspace = true
 regex = "1"
 
 [dev-dependencies]
