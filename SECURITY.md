@@ -7,6 +7,7 @@ There is no long-term-support branch yet.
 
 ## Reporting a vulnerability
 
+Contact: `security@webfold.ai`, or use GitHub private vulnerability reporting as described below.
 **Do not open a public GitHub issue for a security vulnerability.**
 
 Report privately using one of:
