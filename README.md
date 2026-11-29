@@ -105,10 +105,12 @@ against files you supply locally; nothing from them is committed.
 
 ## Licence and attribution
 
-Apache-2.0. [`LICENSE`](LICENSE) and [`LICENSE-APACHE`](LICENSE-APACHE) hold the same text, with the copyright line
-"Copyright 2026 TWN Group Pty Ltd", and apply to both crates (`autofold` and `boostfold`). [`NOTICE`](NOTICE) carries
-the retained attributions. The design implements the architecture of *Auto: The AGI Compiler* (RightNow-AI/auto,
-Apache-2.0) from its published specification. What came from where, and the licence history, is in
-[`ATTRIBUTION.md`](ATTRIBUTION.md).
+
+```sh
+git clone https://github.com/webfold-ai/agent-evals && cd agent-evals
+cargo build --release
+./target/release/agent_evals list                    # every benchmark it knows
+./target/release/agent_evals run <bench> --dataset=<file>.jsonl
+```
 
 Part of [Webfold AI](https://webfold.ai).
