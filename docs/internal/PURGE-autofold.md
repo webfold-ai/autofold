@@ -1,8 +1,8 @@
 # History purge for autofold (instructions for the owner)
 
-Not legal advice. **Nothing in this file has been applied to the remote.** The rewrite below was run only in a
+**Nothing in this file has been applied to the remote.** The rewrite below was run only in a
 local mirror clone made on 2026-11-29. Rewriting and force-pushing a remote is an owner action. Review the result
-before using it. **Delete this file before the repository is made public**: it lists internal paths.
+before using it. This directory is internal notes; it lists internal paths, so remove `docs/internal/` before the repository is made public. The `docs/hashtrinity/` benchmark documents and logs named below were removed from the tree in the compliance pass (they remain in history until the rewrite is run).
 
 ## What the rewrite removes
 

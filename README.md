@@ -26,9 +26,9 @@ nothing executable to sandbox.
 
 The Auto paper argues that a large share of recorded agent behavior — classification, routing,
 extraction — is witnessed-deterministic and can be compiled into a small, verified artifact instead
-of a per-request LLM call. Those are the paper's claims; this repository has not reproduced them.
+of a per-request LLM call. Those are the paper.s claims; this repository does not reproduce them.
 `autofold` keeps the architecture and its refuse-rather-than-degrade discipline, and uses a gradient-boosted
-ensemble where Auto used a single decision tree. Whether that is better on any task is untested here.
+ensemble where Auto used a single decision tree.
 
 ## What's in this release
 
@@ -41,7 +41,7 @@ ensemble where Auto used a single decision tree. Whether that is better on any t
 This workspace holds **no vendored copies of sibling crates**. The admission guard is
 [`webfold-ai/guardfold`](https://github.com/webfold-ai/guardfold) and the shared table primitive is
 [`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron)'s `apeiron::map::hashtrinity` — both
-rev-pinned (guardfold is not public yet; see below). `boostfold/` is the one crate that has no repository
+rev-pinned. `boostfold/` is the one crate that has no repository
 of its own.
 
 Two capabilities that exist in this project's internal development version are **deliberately not
@@ -94,22 +94,21 @@ cargo test --release -p autofold
 cargo run --release --example gateway_decisions
 ```
 
-The workspace has two crates (`autofold`, `boostfold`) and depends on `webfold-ai/apeiron` (public) and
-`webfold-ai/guardfold` (**not public at the time of this audit**, so an outside build cannot resolve it until
-guardfold is public). Both are rev-pinned git dependencies in the root `Cargo.toml`. There is no committed
-`Cargo.lock`. Dependency licences are listed in [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
+The workspace has two crates (`autofold`, `boostfold`) and depends on `webfold-ai/apeiron` and `webfold-ai/guardfold`, both rev-pinned git dependencies in the root
+`Cargo.toml`. `guardfold` has to be readable by whoever builds, so build from outside only once it is public.
+`Cargo.lock` is committed. Dependency licences are listed in [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
 
-## Performance and quality claims
+## Performance and quality
 
-This repository makes no performance claim that is backed by a claim-register row with a receipt, a control
-and a same-data baseline. The benchmark notes under [`docs/hashtrinity/`](docs/hashtrinity/) are historical
-measurement logs, are not claims, and some of them are marked retracted inside the file. Do not cite them.
+This repository publishes no performance numbers. Benchmarks that use outside datasets or outside models run
+against files you supply locally; nothing from them is committed.
 
 ## Licence and attribution
 
-Apache-2.0, see [`LICENSE`](LICENSE) (and [`LICENSE-APACHE`](LICENSE-APACHE), the same text with the copyright
-line filled in) and [`NOTICE`](NOTICE). The design reimplements the architecture of *Auto: The AGI Compiler*
-(RightNow-AI/auto, Apache-2.0); some pieces follow its specification closely. What was copied, adapted or
-reimplemented, and what is unverified, is in [`ATTRIBUTION.md`](ATTRIBUTION.md).
+Apache-2.0. [`LICENSE`](LICENSE) and [`LICENSE-APACHE`](LICENSE-APACHE) hold the same text, with the copyright line
+"Copyright 2026 TWN Group Pty Ltd", and apply to both crates (`autofold` and `boostfold`). [`NOTICE`](NOTICE) carries
+the retained attributions. The design implements the architecture of *Auto: The AGI Compiler* (RightNow-AI/auto,
+Apache-2.0) from its published specification. What came from where, and the licence history, is in
+[`ATTRIBUTION.md`](ATTRIBUTION.md); how it was written is in [`CLEANROOM.md`](CLEANROOM.md).
 
 Part of [Webfold AI](https://webfold.ai).

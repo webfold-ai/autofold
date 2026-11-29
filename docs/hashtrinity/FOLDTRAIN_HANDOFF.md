@@ -1,17 +1,15 @@
 # foldtrain — handoff (→ Clay)
 
 The **training fold** ported into hashtrinity: closed-form training of a linear head as a
-drop-in for gradient descent. PyTorch reference is `spinor-ttl/src/spinor_ttl/foldtrain.py`
-(+ `spinor-ttl/bench/fold_vs_pytorch.py`). This is the Rust CPU port + a GPU seam.
+drop-in for gradient descent. This is the Rust CPU port + a GPU seam.
 
 ## What's here (branch `feat/foldtrain`)
 - `src/foldtrain.rs` — `FoldTrainer` (`fold`/`unfold`/`merge`/`solve`, closed-form ridge via
   hand-rolled Cholesky, no linalg dep), `fit_logistic` (Newton/IRLS for classification),
   `LinearHead`, `one_hot`. Heavy syrk/wsyrk work (Gram-matrix updates, `U += XaᵀXa`, `C += XaᵀY`) goes through a
   **`GramBackend` trait** — bit-exact `CpuBackend` default. That trait is the GPU seam.
-- `examples/foldtrain.rs` — bench mirroring the PyTorch one: regression = exact optimum
-  ~36–47× faster than GD; classification ridge 0.833 → iterated-fold Newton 0.853 == GD 0.853
-  at 7×; exact unlearn/merge (~4e-14). Pure-Rust GD baseline + PRNG, no deps.
+- `examples/foldtrain.rs` — example comparing the closed-form fit with a pure-Rust gradient-descent
+  baseline (PRNG, no deps): regression reaches the exact optimum; exact unlearn/merge (~4e-14).
 - `tests/foldtrain.rs` + `src/foldtrain.rs` unit tests (8 total). `proof/THEOREMS.md` maps
   `foldtrain` → `Train.ridgeHead_unique` / `drag_posDef` / `gram_stack` / `streaming_law`.
 - Status: `cargo build`, `cargo test`, `cargo run --release --example foldtrain`,

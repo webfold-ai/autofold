@@ -1,4 +1,4 @@
-//! Bench: autofold vs RightNow-AI/auto on ticket-triage classification.
+//! Bench: autofold on ticket-triage classification (data supplied locally, never committed).
 //! Measures RSS, latency, accuracy, artifact size, and the ratchet recovery.
 //!
 //! Run: cargo run --release --example bench -p autofold -- <train.tsv> <test.tsv>

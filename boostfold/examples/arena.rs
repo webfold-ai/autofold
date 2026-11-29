@@ -1,7 +1,7 @@
-//! Real boostfold (not the sklearn HistGradientBoosting stand-in) on the small OpenML arena — the
-//! same rows `tabfm/bench_pair.py`/`bench_small.py` compare "tab"/gbm-stand-in/tabpfn on
-//! (`export_arena.py` dumps IDENTICAL `train_test_split` output, same `random_state=0`, read here
-//! bit-for-bit). Binary tasks train `Loss::Logistic` directly; multiclass (wine, iris) uses
+//! boostfold on the small OpenML arena tasks, read from locally exported CSV splits (the export
+//! script and the datasets are not part of this repository; nothing is committed).
+//! (the splits are the same `train_test_split` output, `random_state=0`, read bit-for-bit).
+//! Binary tasks train `Loss::Logistic` directly; multiclass (wine, iris) uses
 //! one-vs-rest (K binary `Loss::Logistic` models, argmax of `predict_proba_row`) — boostfold has
 //! no native multiclass loss yet, and one-vs-rest needs no new library primitive: each
 //! sub-problem is exactly `train_gbm` + `Loss::Logistic`, run K times.

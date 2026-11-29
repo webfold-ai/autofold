@@ -61,7 +61,7 @@ not one face. Break it into frequencies; each frequency is a (sub-)face; route e
   2. **route each key to its bucket** → LOOKUP·−1 (the home-bit hash, the Null/routing face);
   3. **aggregate each bucket** → REDUCE·by-key (per-bucket `FreqMap`, the group probe), buckets disjoint (·0 monad: no
      cross-bucket interaction ⇒ no merge).
-  Route all three ⇒ [`FreqMap::count_par`] — **5.84 ns/row, 2.5× ClickHouse.** Route it as one face
+  Route all three ⇒ [`FreqMap::count_par`]. Route it as one face
   (`count_by` = serial `add`-loop, or `CoordMap`'s identity-home scalar probe) ⇒ the "loss."
 
 - **stream-sum** `Σ get(k)` — two frequencies: STREAM (per-worker `get_each`) + REDUCE (combine partials)

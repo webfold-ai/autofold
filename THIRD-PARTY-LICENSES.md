@@ -1,23 +1,26 @@
 # Third-party dependency licences
 
-Generated from `cargo metadata` over the whole dependency graph of this workspace (all features, all targets; no Cargo.lock is committed, so versions are those resolved on 2026-11-29). Licence strings are the `license` field each crate declares; they have not been independently verified against the crates' LICENSE files. Not legal advice.
+This table lists every package in the committed `Cargo.lock` (36 packages: the 2 workspace crates and 34 dependencies), with the licence each package declares in its `Cargo.toml` and where it comes from.
 
-Flagged for review (copyleft term, weak copyleft, or no licence declared):
+Produced on the build box (cargo 1.97.0) from the committed lockfile with:
 
-- none
+```sh
+cargo tree --locked --workspace --all-features --target all -e normal,build,dev --prefix none --format '{p}|{l}'
+```
 
-Git dependencies (see the README for which repositories are public):
+`--locked` makes cargo fail if `Cargo.lock` and the manifests disagree, so the table and the lockfile cannot drift apart silently. To regenerate it, run the same command and compare.
 
-- apeiron 0.1.0: Apache-2.0 - https://github.com/webfold-ai/apeiron
-- guardfold 0.1.0: Apache-2.0 - https://github.com/webfold-ai/guardfold
+Every dependency is available under MIT, Apache-2.0, Unlicense, CC0-1.0 or MIT-0 terms; there is no copyleft dependency.
 
-| crate | version | licence | source |
-|---|---|---|---|
+| package | version | licence | source |
+|  |  |  | crates.io |
 | aho-corasick | 1.1.5 | Unlicense OR MIT | crates.io |
-| apeiron | 0.1.0 | Apache-2.0 | git |
+| apeiron | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/apeiron @ 85b404b8 |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 | crates.io |
+| autofold | 0.1.0 | Apache-2.0 | this workspace |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | crates.io |
 | blake3 | 1.8.8 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | crates.io |
+| boostfold | 0.1.0 | Apache-2.0 | this workspace |
 | cc | 1.12.0 | MIT OR Apache-2.0 | crates.io |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | crates.io |
 | constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | crates.io |
@@ -27,22 +30,22 @@ Git dependencies (see the README for which repositories are public):
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | crates.io |
 | either | 1.19.0 | MIT OR Apache-2.0 | crates.io |
 | find-msvc-tools | 0.1.16 | MIT OR Apache-2.0 | crates.io |
-| guardfold | 0.1.0 | Apache-2.0 | git |
+| guardfold | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/guardfold @ 1c40b98f |
 | itoa | 1.0.19 | MIT OR Apache-2.0 | crates.io |
 | libc | 0.2.191 | MIT OR Apache-2.0 | crates.io |
 | memchr | 2.8.3 | Unlicense OR MIT | crates.io |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | crates.io |
 | quote | 1.0.47 | MIT OR Apache-2.0 | crates.io |
-| rayon | 1.12.0 | MIT OR Apache-2.0 | crates.io |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 | crates.io |
-| regex | 1.13.2 | MIT OR Apache-2.0 | crates.io |
+| rayon | 1.12.0 | MIT OR Apache-2.0 | crates.io |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 | crates.io |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | crates.io |
+| regex | 1.13.2 | MIT OR Apache-2.0 | crates.io |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | crates.io |
-| serde | 1.0.229 | MIT OR Apache-2.0 | crates.io |
 | serde_core | 1.0.229 | MIT OR Apache-2.0 | crates.io |
 | serde_derive | 1.0.229 | MIT OR Apache-2.0 | crates.io |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | crates.io |
+| serde | 1.0.229 | MIT OR Apache-2.0 | crates.io |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | crates.io |
 | syn | 3.0.10 | MIT OR Apache-2.0 | crates.io |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | crates.io |

@@ -3,7 +3,7 @@
 //! `{B, NB, B/U}` (AGENTS.md "THE RULE OF THREE") rather than a bespoke enum invented for this
 //! purpose: **Pass = B** (proven — every declared check held), **Fail = NB** (refuted — a check
 //! failed outright), **Inconclusive = B/U** (the superposition — not enough evidence either way,
-//! e.g. no witnesses to replay). Auto's own rule, reproduced exactly: **Fail beats Inconclusive,
+//! e.g. no witnesses to replay). Auto's own rule, as the specification states it: **Fail beats Inconclusive,
 //! and BOTH block emit** — there is no force flag.
 
 use crate::{AutoUnit, Decision, Witness};

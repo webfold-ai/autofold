@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format is loosely b
 
 ## [Unreleased]
 
+### Changed
+- Release-readiness pass: `ATTRIBUTION.md`, `NOTICE`, `CLEANROOM.md` and `THIRD-PARTY-LICENSES.md` rewritten to state the lineage
+  and licences plainly; `LICENSE` and `LICENSE-APACHE` made identical; `Cargo.lock` committed and the licence table generated from it.
+- `PURGE-autofold.md` moved to `docs/internal/`.
+
+### Removed
+- Benchmark documents and logs under `docs/hashtrinity/` that compared the table against named third-party products,
+  and the other `docs/hashtrinity/` documents that carried such comparisons (`GPU_PRIMITIVES.md`, `MASQUERADE.md`,
+  `CLICKHOUSE_FACES.md`).
+
 ## [0.1.0] - 2026-11-27
 
 First tagged release: the `autofold` crate (record, split-conformal admission through `guardfold`, and the workflow

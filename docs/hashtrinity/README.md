@@ -1,12 +1,11 @@
 # hashtrinity
 
 A `K → V` table that is its own address space. Not a wrapper over `std::HashMap` — a flat
-power-of-two array, one operation, four merges, no random seed. Faster than hashbrown/foldhash on the
-opaque-key count/dedup/index domain and on coordinate keys; HashDOS-immune by construction. Every
-performance claim maps to a Lean theorem (`proof/`) or a committed benchmark (`BENCHMARK.md`).
+power-of-two array, one operation, four merges, no random seed. HashDOS-immune by construction; the
+guarantees map to Lean theorems (`proof/`).
 
 One Table, three faces. Its **CPU** face is the hashmap below. Its **GPU** face is a sovereign
-compute engine (raw Vulkan/SPIR-V, no CUDA/cuBLAS/PyTorch) whose quantized GEMV beats cuBLAS ~2.5×
+compute engine (raw Vulkan/SPIR-V, no CUDA/cuBLAS/PyTorch)
 — [see below](#the-gpu-side-portable-sovereign-quantized-compute). Its **learning** face is
 [`CountLM`](#the-learning-face-countlm--the-table-as-a-model), a language model that trains by the
 accumulate merge and unlearns by exact subtraction. Same structure — the merge is the only freedom.
@@ -62,23 +61,15 @@ let mut f: FreqMap<&str, i64> = FreqMap::with_capacity(1_000_000);
 f.insert("some-opaque-key", 1);
 ```
 
-## Why it's fast
+## Design notes
 
-Measured against hashbrown AND against steelmen (rayon-parallel hashbrown, identity-hashed
-`HashMap<u64,·>` over our own fold) — see `BENCHMARK.md` for the full evidence run:
-
-- **`FreqMap` keeps no key.** On opaque strings vs hashbrown as shipped: build ~1.9× faster,
-  get-hit −15 to −26%, get-miss parity, one-third less RAM; dedup of a 4M stream −44% time at 2.8×
-  less RAM than an owning `HashSet<String>`. Storage is key-length-independent (17 B/slot whether
-  the key is 8 bytes or a kilobyte). It routes by a SIMD group probe over a 1-byte control
+- **`FreqMap` keeps no key.** Storage is key-length-independent (17 B per slot whether the key is 8
+  bytes or a kilobyte). It routes by a SIMD group probe over a 1-byte control
   (`_mm_cmpeq_epi8`/`_mm_movemask_epi8` on x86_64, scalar fallback elsewhere).
-- **Coordinate keys have no hash.** An integer key smaller than the array indexes directly —
-  collision-free, worst-case probe 1. Randomized access: build 2.3–2.9× faster, in-cache reads
-  2.2×, RAM −27%; at DRAM scale random reads converge to parity (one cache line is one cache
-  line). Sequential/streaming reads run ~10× (pattern-conditional).
-- **The exact `Table` wins point hits too** (−14…−26% out of cache) and `get_each` gives a single
-  core −30% on bulk reads at 1.0× CPU — memory-level parallelism a `HashMap::get` loop cannot
-  express. `encircle` reduces the surface 2.3–3.7× vs serial iteration.
+- **Coordinate keys have no hash.** An integer key smaller than the array indexes directly, so it is
+  collision-free with a worst-case probe of 1.
+- **`get_each`** reads in bulk through a prefetch pipeline and `encircle` reduces in parallel.
+  No performance figures are published for either; the benchmark methodology is kept in-house.
 
 ## HashDOS-immune by construction
 
@@ -86,8 +77,7 @@ Measured against hashbrown AND against steelmen (rayon-parallel hashbrown, ident
 re-addresses by the next radix digit and separates within `⌈64/bits⌉` steps — no bucket to flood, not
 "hard to flood" but algebraically absent (`RadixDescent.chain_separates_within_radix`). Coordinate
 keys have no hash at all, so the worst-case probe is 1 for any pattern. No random seed: same keys,
-same layout, every run — reproducible *and* safe, where std pays ≈4× for SipHash and standalone
-foldhash is documented as not adversary-resistant. See `tests/hashdos.rs` and `examples/redteam.rs`.
+same layout, every run. See `tests/hashdos.rs` and `examples/redteam.rs`.
 
 ## The GPU side: portable sovereign quantized compute
 
@@ -112,25 +102,9 @@ The op alphabet is the same trinity as the CPU table's four merges, lowered to S
 3 faces × 4). `examples/gemm.rs` is a standalone quantized GEMM verified against the CPU reference;
 `examples/simt_decode.rs` runs a full transformer decode on this stack alone.
 
-**What's measured** (RTX 5080, qwen2.5-0.5b, `bench/results_gpu.*.md`, reproduce with
-`scripts/bench_gemm.sh` and `scripts/bench_depths.sh`):
-
-- **Quantized GEMV beats cuBLAS f16 ~2.5× at the same matmul.** 8192²: cuBLAS f16 154 µs, our
-  q4 integer-DP4A **61 µs** (2.53×); 4096×14336: 131 µs vs **53 µs** (2.47×). The GEMV is
-  weight-bandwidth-bound and q4 moves 4× fewer weight bytes; our f16 path is at parity with
-  cuBLAS (within ~5%). cuBLAS has no q4 path — the 4-bit carrier is the lever.
-- **Single-stream decode beats vLLM 0.24 and SGLang 0.5 at every depth** (our q4 vs their f16
-  default): 775 vs 513/524 tok/s at 2k, and at 32k the sparse-attention "knot" holds 615 vs
-  vLLM's 422 (+46%) / SGLang's 407 (+51%).
-- **The knot's decode throughput is nearly flat with context** (707→615 tok/s, −13% over 16×
-  more KV) where dense collapses (−50%). Against llama.cpp Q4_K_M — the strongest baseline —
-  llama leads at ≤16k and the knot overtakes it only at 32k (+7.8%).
-
-**Honestly, the flanks that trail:** at matched f16 precision, llama.cpp, vLLM and SGLang all beat
-our decode (our f16 attention/glue kernels are less optimized than our quantized path). The knot
-computes *approximate* sparse attention, so its long-context throughput edge is not apples-to-apples
-on quality — quality-at-depth is a separate, open gate. The full matrix, caveats included, is in
-`bench/results_gpu.633ea8b.md`.
+**Status.** Measurements for the GPU path are kept in-house and are not published in this repository.
+The kernels and dispatch API above are the release content. The knot computes approximate sparse
+attention.
 
 ## The learning face: `CountLM` — the Table as a model
 
@@ -158,9 +132,9 @@ Two responsibilities, two types: `CountLM` is the mutable fold state, `Reader` i
 `order` is the only knob.
 
 This is a port of the byte counter in the Sanguine proof corpus (`Model.lean`, the `(B,U)` ledger),
-where at 18 MB it **beats a 1.71M-param torch Transformer** on bits/byte, top-1, and training speed
-simultaneously (`MODEL_MEASUREMENTS.md §1`). On a 5 MB C4 slice at order 8: KNx held-out **2.128
-bits/byte** (uniform is 8.0), fold **1.2 s**, exact merge and unfold verified. It's the same insight
+(that corpus and its measurement notes are not part of this repository). On a 5 MB C4 slice at
+order 8 the held-out KNx cross-entropy was 2.128 bits/byte (uniform is 8.0) with a 1.2 s fold; exact
+merge and unfold were verified. Single run, not a published claim. It's the same insight
 as the rest of the library — the merge is the only freedom — turned on next-token prediction: a
 model that trains by counting, forgets by subtracting, and never runs a gradient.
 
@@ -172,9 +146,7 @@ opaque keys and `2⁻⁶⁴` is "never" (`FreqMap`), when you read or build in b
 without the SipHash tax.
 
 Do **not** reach for `FreqMap` when you must reject arbitrary non-members exactly or hand back the
-stored key — that is `Table`'s job (it keeps the key; note its miss path currently trails hashbrown,
-`BENCHMARK.md` §1). If you already run rayon and cores are free, `par_iter` over hashbrown is the
-fastest bulk read wall-clock — our `get_each` is for when they aren't (one core, −30%). The fast
+stored key — that is `Table`'s job (it keeps the key). The fast
 paths use x86_64 SSE2 intrinsics with a portable scalar fallback.
 
 ## Masquerade surface
@@ -183,9 +155,7 @@ Beyond the core table, feature-gated modules mimic `thiserror`+`anyhow`, `proc-m
 `bitflags`, `hex`, `base64`, `itertools`, `mio`+`io_uring`, `tokio` (core), and
 `serde`/`serde_json`+`rkyv`+`prost` — all on the same `Table`, zero runtime deps (not even a
 bridge: `hashtrinity_derive` self-hosts on the same `proc_masq.rs` via `#[path]`, no dependency
-edge at all). `MASQUERADE.md` maps every replaced crate to its module, its test proof, and its
-honestly-named gaps.
-
+edge at all).
 ## Grounding
 
 `proof/` is a self-contained Lean package (its own `lakefile.toml`, pinned toolchain, builds green on
@@ -198,7 +168,7 @@ its own). `proof/THEOREMS.md` maps each guarantee to a named theorem:
 - `Train.ridgeHead_unique` / `Train.gram_stack` / `Train.streaming_law` — the [`foldtrain`](src/foldtrain.rs)
   module trains a linear head as the same order-free fold: a closed-form ridge solve (the unique
   optimum), order-free & shard-mergeable, with exact `unfold` unlearning. External (proven in
-  sanguine paper 1's `Train.lean`); `examples/foldtrain.rs` benches it against gradient descent.
+  sanguine paper 1's `Train.lean`); `examples/foldtrain.rs` exercises it against a gradient-descent reference.
 
 `tests/lean_parity.rs` mirrors the proven `#guard`s. The `unsafe` is two disciplined invariants —
 by-construction-bounded probe indexing, and "the value is initialized iff `coord != EMPTY`" (the
