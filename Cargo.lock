@@ -40,7 +40,7 @@ dependencies = [
  "apeiron 0.1.0 (git+https://github.com/webfold-ai/apeiron?rev=b101b156b0924af19a8fd40dfcd5ab1ab7343ca6)",
  "base64",
  "blake3",
- "boostfold",
+ "boost",
  "guardfold",
  "rayon",
  "regex",
@@ -68,8 +68,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "boostfold"
+name = "boost"
 version = "0.1.0"
+source = "git+https://github.com/webfold-ai/boost?rev=90fcae36a0ec146234d875e07b0b16f72676ac73#90fcae36a0ec146234d875e07b0b16f72676ac73"
 dependencies = [
  "apeiron 0.1.0 (git+https://github.com/webfold-ai/apeiron?rev=b101b156b0924af19a8fd40dfcd5ab1ab7343ca6)",
  "rayon",

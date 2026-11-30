@@ -1,6 +1,6 @@
 # Third-party dependency licences
 
-This table lists every package in the committed `Cargo.lock` (40 packages: the 2 workspace crates and 38 dependencies), with the licence each package declares in its `Cargo.toml` and where it comes from.
+This table lists every package in the committed `Cargo.lock` (39 packages: the 1 workspace crate and 38 dependencies), with the licence each package declares in its `Cargo.toml` and where it comes from.
 
 Produced on the build box (cargo 1.97.0) from the committed lockfile with:
 
@@ -21,7 +21,7 @@ Every dependency is available under MIT, Apache-2.0, Unlicense, CC0-1.0 or MIT-0
 | autofold | 0.1.0 | Apache-2.0 | this workspace |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | crates.io |
 | blake3 | 1.8.8 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | crates.io |
-| boostfold | 0.1.0 | Apache-2.0 | this workspace |
+| boost | 0.1.0 | Apache-2.0 | git: github.com/webfold-ai/boost @ 90fcae36 |
 | cc | 1.12.0 | MIT OR Apache-2.0 | crates.io |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | crates.io |
 | constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | crates.io |

@@ -31,11 +31,13 @@ The shared 8+ character identifiers (11) follow the specification's vocabulary: 
 `DistillError`, `evaluate`, `featurize`, `from_bytes`, `Registry`, `RegistryError`, `signature`, `synthesize`,
 `to_bytes`.
 
-## 2. Gradient-boosting formulas (`boostfold`)
+## 2. Gradient-boosting formulas (`boost`)
 
 The leaf-value Newton step `-sum(grad) / (sum(hess) + lambda)`, the histogram split search, the histogram-subtraction
 idea, the L1 soft-threshold leaf value, and the categorical target statistic are formulas reimplemented from
-these projects' published algorithms. The sources are named in the doc comments of `boostfold/src/lib.rs`:
+these projects' published algorithms. The sources are named in the doc comments of `boost/src/lib.rs` (the code
+now lives in [`webfold-ai/boost`](https://github.com/webfold-ai/boost), which `autofold` depends on at a pinned
+revision):
 
 | Formula | Project | Source named in the code | Project licence |
 |---|---|---|---|
@@ -45,10 +47,10 @@ these projects' published algorithms. The sources are named in the doc comments 
 
 The code is written on the `apeiron` table primitive. No source file from these projects is included.
 
-## 3. GPU kernels (`boostfold/gpu/`)
+## 3. GPU kernels (`boost/gpu/`)
 
 `tree_infer.cu`, `tree_infer.comp.glsl` and `vulkan_host.rs` are in-house, written for the `song` project (same
-owner) and moved here; the file headers and `boostfold/gpu/README.md` say so. `vulkan_host.rs` contains standard
+owner) and moved here; the file headers and `boost/gpu/README.md` say so. `vulkan_host.rs` contains standard
 Vulkan host boilerplate (instance, device, buffer and pipeline setup through the `ash` crate, shaders compiled with
 `shaderc`). The `ash` and `shaderc` crates are named in `vulkan_host_Cargo.toml.example` and are not part of the
 workspace build. See the owner confirmation below on the origin of this host code.
@@ -66,16 +68,16 @@ documentation of the guarantees the crates rest on, and `cargo` does not compile
 - `docs/hashtrinity/*` are in-house design notes moved from the `hashtrinity` repository of the same owner. That
   code now lives in `apeiron::map::hashtrinity`. Benchmark documents and logs that compared the table against named
   third-party products were removed from this repository (see the PR that made the change).
-- `boostfold/examples/lloyd_resource_bench.rs` contains logic moved from `lorelake::checkpoint`, in-house, same owner,
-  as its header says.
-- `boostfold/src/quant.rs` and the `Song.*` references in `boostfold/src/lib.rs` are in-house, from the `song`
-  project.
+- `boost/examples/lloyd_resource_bench.rs` contains logic moved from `lorelake::checkpoint`, in-house, same owner,
+  as its header says. It now lives in [`webfold-ai/boost`](https://github.com/webfold-ai/boost).
+- `boost/src/quant.rs` and the `Song.*` references in `boost/src/lib.rs` are in-house, from the `song`
+  project. They now live in [`webfold-ai/boost`](https://github.com/webfold-ai/boost).
 - `docs/hashtrinity/README.md` describes `CountLM` as a port of the byte counter in the Sanguine proof corpus, and `proofs/TrainingCollapse.lean` names `platonic` as its reference implementation; both are in-house, same owner.
 - `CODE_OF_CONDUCT.md` is adapted from the Contributor Covenant (<https://www.contributor-covenant.org>), which is published under CC BY 4.0.
 
 ## 6. Datasets
 
-ClickBench, the OpenML arena tasks and TabArena are used by `boostfold/examples/`. They are loaded from local files
+ClickBench, the OpenML arena tasks and TabArena are used by `boost/examples/`. They are loaded from local files
 that the person running the example supplies. No dataset and no third-party model output is committed to this
 repository, and the scripts that export them are not part of it.
 
@@ -98,6 +100,6 @@ exists in history. The text of that licence does not appear in this repository's
 - The copyright holder is TWN Group Pty Ltd and the year is 2026, as written in `LICENSE`, `LICENSE-APACHE` and `NOTICE`.
 - Every contributor to this repository, and the owner of the in-house projects it was moved from (`hashtrinity`, `song`,
   `lorelake`), consents to the Apache-2.0 licence, including for the periods under `FSL-1.1-ALv2`.
-- `boostfold/gpu/*` and `boostfold/src/quant.rs` were written in-house in the `song` project, and `vulkan_host.rs` was
-  not copied from an outside sample.
+- `boost/gpu/*` and `boost/src/quant.rs` were written in-house in the `song` project, and `vulkan_host.rs` was
+  not copied from an outside sample. They now live in [`webfold-ai/boost`](https://github.com/webfold-ai/boost).
 - `security@twn.systems` (named in `SECURITY.md`) is a live mailbox.

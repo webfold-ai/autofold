@@ -29,7 +29,8 @@ a reasonable window to ship a fix before any public disclosure.
 
 ## Scope
 
-This covers the crates in this repository: `autofold` and `boostfold`. The admission guard is the
+This covers the crate in this repository: `autofold`. The gradient-boosting engine it depends on is the
+rev-pinned [`webfold-ai/boost`](https://github.com/webfold-ai/boost), not a vendored copy. The admission guard is the
 released [`webfold-ai/guardfold`](https://github.com/webfold-ai/guardfold) and the shared table
 primitive is `apeiron::map::hashtrinity` in the released
 [`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron); both are rev-pinned dependencies, not

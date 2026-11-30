@@ -2,7 +2,7 @@
 
 `autofold` is the one home of the Auto engine: record, contract, artifact, ledger, ratchet,
 synthesis, trace, route, resolve, flow, witness, scorecard and interposition. Its model
-primitive is `boostfold` (in this workspace); its admission guard is `guardfold`.
+primitive is `boost` (the rev-pinned `webfold-ai/boost` crate); its admission guard is `guardfold`.
 
 | module | role |
 |---|---|
@@ -12,8 +12,8 @@ primitive is `boostfold` (in this workspace); its admission guard is `guardfold`
 | `action`, `tool`, `derive`, `resolve`, `route`, `interpose`, `episode`, `flow`, `transcript` | tool-call parsing, derivable arguments, path/shell resolution, deterministic routing, interposition, episodes and action flow, transcript ingestion |
 | `guard`, `switchyard` | re-exports of `guardfold::guard` and `guardfold::switchyard` |
 
-`boostfold` carries the gradient-boosting engine, including the joint K-class softmax
+`boost` carries the gradient-boosting engine, including the joint K-class softmax
 (`train_gbm_multiclass`, `MulticlassGbmModel`) that `AutoUnit` trains.
 
-Every dependency is on a public repository: `apeiron`, `guardfold` and `wirefold` at pinned
+Every dependency is on a public repository: `apeiron`, `boost`, `guardfold` and `wirefold` at pinned
 revisions, plus `blake3` and `regex` from crates.io.

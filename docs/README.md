@@ -1,7 +1,7 @@
 # Documentation index
 
 - [`DELAYED_DEPENDENCIES.md`](DELAYED_DEPENDENCIES.md): what is deliberately not in this release yet, and why.
-- [`hashtrinity/`](hashtrinity/): in-house design notes for the shared table primitive `autofold` and `boostfold`
+- [`hashtrinity/`](hashtrinity/): in-house design notes for the shared table primitive `autofold` and `boost`
   build on, moved from the `hashtrinity` repository of the same owner. The code now lives in
   `apeiron::map::hashtrinity` ([`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron)).
   - [`README.md`](hashtrinity/README.md): overview and API

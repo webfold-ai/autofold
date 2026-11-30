@@ -12,7 +12,7 @@ guarantees that make a compiled behavior safe to trust.
 1. **An admission guard** ([`guardfold`](https://github.com/webfold-ai/guardfold)) — a distribution-free, split-conformal
    coverage test over a trigram-Jaccard distance. Decides, per input, whether the compiled
    decision path is trustworthy for this input at all.
-2. **A distilled decision model** ([`boostfold`](boostfold/)'s gradient-boosted trees) — takes
+2. **A distilled decision model** ([`boost`](https://github.com/webfold-ai/boost)'s gradient-boosted trees) — takes
    over only for inputs the guard has already vouched for.
 3. **A determinism census, ratchet, and contract gate** — record behavior, measure how much of it
    is actually deterministic, recompile as new evidence arrives, and refuse to emit an artifact
@@ -35,14 +35,14 @@ ensemble where Auto used a single decision tree.
 | Crate | Role |
 |---|---|
 | [`autofold/`](autofold/) | The guard → GBM → contract → artifact pipeline; the crate you actually depend on |
-| [`boostfold/`](boostfold/) | The GBM engine — histogram-based split search, `FlatEnsemble` inference |
+| [`boost`](https://github.com/webfold-ai/boost) | The GBM engine — histogram-based split search, `FlatEnsemble` inference (rev-pinned git dependency) |
 | [`proofs/`](proofs/) | Lean proofs the crate's guarantees rest on (documentary — not compiled by `cargo`) |
 
 This workspace holds **no vendored copies of sibling crates**. The admission guard is
-[`webfold-ai/guardfold`](https://github.com/webfold-ai/guardfold) and the shared table primitive is
-[`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron)'s `apeiron::map::hashtrinity` — both
-rev-pinned. `boostfold/` is the one crate that has no repository
-of its own.
+[`webfold-ai/guardfold`](https://github.com/webfold-ai/guardfold), the shared table primitive is
+[`webfold-ai/apeiron`](https://github.com/webfold-ai/apeiron)'s `apeiron::map::hashtrinity`, and the
+gradient-boosting engine is [`webfold-ai/boost`](https://github.com/webfold-ai/boost) — all three
+rev-pinned git dependencies in the root `Cargo.toml`.
 
 Two capabilities that exist in this project's internal development version are **deliberately not
 included yet** — see [`docs/DELAYED_DEPENDENCIES.md`](docs/DELAYED_DEPENDENCIES.md) for what and
@@ -94,7 +94,7 @@ cargo test --release -p autofold
 cargo run --release --example gateway_decisions
 ```
 
-The workspace has two crates (`autofold`, `boostfold`) and depends on `webfold-ai/apeiron` and `webfold-ai/guardfold`, both rev-pinned git dependencies in the root
+The workspace has one crate (`autofold`) and depends on `webfold-ai/apeiron`, `webfold-ai/boost` and `webfold-ai/guardfold`, all rev-pinned git dependencies in the root
 `Cargo.toml`. `guardfold` has to be readable by whoever builds, so build from outside only once it is public.
 `Cargo.lock` is committed. Dependency licences are listed in [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
 
