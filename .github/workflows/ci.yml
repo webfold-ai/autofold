@@ -22,9 +22,10 @@ jobs:
       - name: Test
         run: cargo test --release --workspace
       - name: Clippy
-        # Not yet -D warnings: pre-existing lints in hashtrinity_derive/hashtrinity_codegen and
-        # boostfold need cleanup first (tracked separately). Runs so regressions are still visible.
+        # Not yet -D warnings: pre-existing lints in this crate need cleanup first (tracked
+        # separately). Runs so regressions are still visible.
         run: cargo clippy --all-targets --workspace
-      # `cargo fmt --check` is not yet a gate here: the bundled crates predate a workspace
-      # rustfmt pass (~960 pre-existing diffs as of this release) and there's no rustfmt.toml.
-      # Tracked as follow-up work, not blocking this release.
+      # `cargo fmt --check` is not yet a gate here: this crate predates a workspace rustfmt
+      # pass (99 pre-existing diff hunks, measured on the build box at this commit; 101 at the
+      # base commit) and there's no rustfmt.toml. Tracked as follow-up work, not blocking
+      # this release.

@@ -41,10 +41,8 @@
 use crate::label::{majority_baseline, Baseline};
 use crate::tune::tune_distill_config;
 use crate::{featurize, holdout_cut, AutoUnit, DistillError, Witness};
-use boostfold::{
-    apply_quantile_edges, fit_quantile_edges, train_gbm_multiclass, MulticlassGbmModel,
-};
 use apeiron::learn::count::{CountLM, Reader};
+use boost::{apply_quantile_edges, fit_quantile_edges, train_gbm_multiclass, MulticlassGbmModel};
 
 const FEATURIZE_BUCKETS: usize = 128;
 const BOOST_N_BINS: u32 = 16;

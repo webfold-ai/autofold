@@ -313,7 +313,7 @@ def cellsFromCounter (c : Song.Model.Counter) (orders : List (List Nat)) : List 
     infrastructure the language decoder uses) but read it through `backoff` (the discrete
     specialization measured correct for a small alphabet), not `Model.distMKN`'s interpolation.
     `orders` runs high → low (the full tuple first); multiclass is one such read per class
-    (one-vs-rest — the same reduction `boostfold`'s arena runner already uses for its GBM engine). -/
+    (one-vs-rest — the same reduction `boost`'s arena runner already uses for its GBM engine). -/
 def classifyTabular (k : Nat) (rows : List (List Nat × Nat)) (orders : List (List Nat))
     (minc : Int) (fallback : TCell) : TCell :=
   backoff (cellsFromCounter (teachRows k rows) orders) minc fallback

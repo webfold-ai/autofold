@@ -3,14 +3,14 @@ name = "autofold"
 version.workspace = true
 publish = false
 edition = "2021"
-description = "Auto (RightNow-AI/auto, 'Auto: The AGI Compiler', arxiv:2607.04542) restood in the fold ecosystem: record -> guardfold's split-conformal admission -> boostfold's GBM as the distilled fast-path model, offloading the LLM's routing/classification responsibility to a GBM instead of a sklearn decision tree or a per-request LLM judge call."
+description = "Auto (RightNow-AI/auto, 'Auto: The AGI Compiler', arxiv:2607.04542) restood in the fold ecosystem: record -> guardfold's split-conformal admission -> boost's GBM as the distilled fast-path model, offloading the LLM's routing/classification responsibility to a GBM instead of a sklearn decision tree or a per-request LLM judge call."
 license = "Apache-2.0"
 keywords = ["agent", "compiler", "gbm", "distillation", "conformal"]
 categories = ["algorithms"]
 
 [dependencies]
 guardfold.workspace = true
-boostfold = { path = "../boostfold" }
+boost.workspace = true
 apeiron.workspace = true
 # `hashtrinity-crypto` (BLAKE3) and `tregex` (regex engine) are this project's own crates, but
 # their independent releases are still in preparation -- see docs/DELAYED_DEPENDENCIES.md. Using

@@ -1,5 +1,5 @@
 //! autofold — "Auto: The AGI Compiler" (RightNow-AI/auto, `arxiv.org/abs/2607.04542`) restood in
-//! the fold ecosystem, with its distillation model swapped for `boostfold`'s own GBM.
+//! the fold ecosystem, with its distillation model swapped for `boost`'s own GBM.
 //!
 //! Auto's pipeline has three separable roles this crate keeps separate on purpose:
 //! 1. **The admission guard** (`crate::Guard`) — a distribution-free, exchangeability-
@@ -9,13 +9,13 @@
 //!    3-class ticket router calibrates the exact same way a binary drift-guard does.
 //! 2. **The distillation model** — Auto's own choice is a sklearn decision tree / small MLP over
 //!    hashed-trigram-bucket features (its ADR-0009 featurizer, reproduced verbatim below). THIS
-//!    is where "offload the LLM's job to a GBM" lands: `boostfold`'s joint K-class softmax engine
+//!    is where "offload the LLM's job to a GBM" lands: `boost`'s joint K-class softmax engine
 //!    (`train_gbm_multiclass`/[`MulticlassGbmModel`]) plays that role instead, across however many
 //!    classes the witness set names (Auto's own flagship task, ticket-triage, is 3-class:
 //!    billing/bug/feature — this crate is no longer binary-only, matching that shape). A joint
 //!    softmax over one shared set of per-round trees, not independent one-vs-rest binary GBMs —
 //!    the per-class outputs come from ONE distribution that sums to 1 by construction
-//!    ([`boostfold::MulticlassGbmModel::predict_proba_row`]'s softmax), which one-vs-rest's
+//!    ([`boost::MulticlassGbmModel::predict_proba_row`]'s softmax), which one-vs-rest's
 //!    independent binary probabilities never guaranteed.
 //! 3. **The judge role** (Auto's ADR-0021 judged differential) is the SAME slot as (2): a
 //!    classifier predicting "accept" from witnessed (divergent-pair, accept/reject) observations.
@@ -35,7 +35,7 @@
 //! already vouch for.
 
 
-use boostfold::{
+use boost::{
     apply_quantile_edges, bin_dataset_parallel, fit_quantile_edges, train_gbm_multiclass,
     MulticlassGbmModel,
 };
