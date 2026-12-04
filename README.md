@@ -1,5 +1,7 @@
 # autofold
 
+![autofold](assets/social-card.png)
+
 > **Preview build.** Research code, not published to crates.io (`publish = false`), no stability, compatibility or support guarantee, results not peer reviewed.
 
 Distill an expensive agent/LLM's routing, classification, and extraction behavior into a small,
