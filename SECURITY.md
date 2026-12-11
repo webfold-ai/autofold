@@ -14,7 +14,6 @@ Report privately using one of:
 
 - GitHub: use the "Report a vulnerability" button under this repository's **Security** tab
   (private security advisory).
-- Email: **security@twn.systems**
 
 Include, if known: the affected crate and version, a description of the issue, and a
 reproduction or proof of concept. We'll acknowledge receipt within **5 business days** and aim
@@ -46,3 +45,7 @@ Dependencies pulled from crates.io (e.g. `blake3`, `regex`) are out of scope her
 vulnerabilities in those upstream.
 
 This is a preview build: there are no supported versions and fixes are best effort.
+
+## Contact
+
+Security: security@webfold.ai. Privacy requests: privacy@webfold.ai.
