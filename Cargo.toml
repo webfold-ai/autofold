@@ -12,5 +12,5 @@ license = "Apache-2.0"
 [workspace.dependencies]
 apeiron = { git = "https://github.com/webfold-ai/apeiron", tag = "v0.2.0" }
 boost = { git = "https://github.com/webfold-ai/boost", tag = "v0.1.1" }
-guardfold = { git = "https://github.com/webfold-ai/guardfold", tag = "v0.1.1" }
+guardfold = { git = "https://github.com/webfold-ai/guardfold", tag = "v0.1.2" }
 wirefold = { git = "https://github.com/webfold-ai/wirefold", tag = "v0.2.1", features = ["syntax", "derive"] }
