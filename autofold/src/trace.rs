@@ -4,9 +4,8 @@
 //! [`Witness`] (in `lib.rs`) is what a caller already decided a label for. Recording, then
 //! deriving, keeps that distinction honest instead of skipping straight to hand-labeled data.
 
-
-use guardfold::guard::fnv1a32;
 use apeiron::map::hashtrinity::Table;
+use guardfold::guard::fnv1a32;
 
 /// One recorded span: which kind of call, its name, the input it saw, and the output it produced.
 /// Auto's own taxonomy (`model_call`/`tool_call`/`env_read`/...) narrowed to what this crate's
@@ -250,29 +249,38 @@ impl Trace {
     }
 
     /// The determinism verdict for one exact (kind, name, input) triple, over everything recorded
-    /// so far.
+    /// so far in this trace. Unlike the approximate streaming census, this query compares the
+    /// complete original inputs and outputs byte for byte: a digest or lowercased match is not
+    /// evidence that two observations refer to the same fact.
+    ///
+    /// Repeated agreement is historical evidence, not a guarantee about current external state,
+    /// permission, tenant identity or a future observation. The caller must supply those checks.
     #[must_use]
     pub fn determinism_of(&self, kind: &str, name: &str, input: &str) -> Determinism {
-        let target = signature(kind, name, input);
-        let outputs: Vec<&str> = self
+        let mut outputs = self
             .spans
             .iter()
-            .filter(|s| signature(&s.kind, &s.name, &s.input) == target)
-            .map(|s| s.output.as_str())
-            .collect();
-        match outputs.len() {
-            0 | 1 => Determinism::Unwitnessed,
-            _ => {
-                let distinct: std::collections::BTreeSet<&str> = outputs.into_iter().collect();
-                if distinct.len() == 1 {
-                    Determinism::Deterministic
-                } else {
-                    Determinism::Divergent {
-                        distinct_outputs: distinct.len(),
-                    }
-                }
+            .filter(|span| span.kind == kind && span.name == name && span.input == input)
+            .map(|span| span.output.as_str());
+        let Some(first) = outputs.next() else {
+            return Determinism::Unwitnessed;
+        };
+        let Some(second) = outputs.next() else {
+            return Determinism::Unwitnessed;
+        };
+        // The common agreeing case needs no allocation. Allocate a distinct-output set
+        // only once a genuine conflict is found, preserving the exact existing count.
+        let mut rest = std::iter::once(second).chain(outputs);
+        while let Some(other) = rest.next() {
+            if other != first {
+                let mut distinct = std::collections::BTreeSet::from([first, other]);
+                distinct.extend(rest);
+                return Determinism::Divergent {
+                    distinct_outputs: distinct.len(),
+                };
             }
         }
+        Determinism::Deterministic
     }
 
     /// Auto's H2 metric, computed over the whole trace: group every recorded span by signature,
@@ -287,6 +295,8 @@ impl Trace {
     /// Delegates to [`CensusFold`] rather than re-deriving the grouping, so the batch and
     /// streaming forms cannot drift apart (`streaming_census_equals_batch_census` pins it).
     ///
+    /// This is an approximate aggregate, not an exact proof for serving a decision.
+    /// Use [`Self::determinism_of`] for exact, case-sensitive historical observations.
     /// One honest difference from the hand-rolled version this replaced: distinctness of OUTPUTS
     /// is decided on a 32-bit `fnv1a32` digest rather than the full string, so the verdict is
     /// exact up to a digest collision. That is the same trade [`signature`] has always made on
@@ -379,6 +389,46 @@ mod tests {
             t.determinism_of("tool_call", "route", "is this urgent"),
             Determinism::Divergent {
                 distinct_outputs: 2
+            }
+        );
+    }
+
+    #[test]
+    fn exact_observations_never_merge_case_or_foreign_fact_identity() {
+        let mut t = Trace::new();
+        t.record("fact", "colour", "Project A", "blue");
+        t.record("fact", "colour", "Project A", "blue");
+        t.record("fact", "colour", "project a", "green");
+        t.record("other", "colour", "Project A", "green");
+        t.record("fact", "size", "Project A", "green");
+        assert_eq!(
+            t.determinism_of("fact", "colour", "Project A"),
+            Determinism::Deterministic
+        );
+        assert_eq!(
+            t.determinism_of("fact", "colour", "project a"),
+            Determinism::Unwitnessed
+        );
+        assert_eq!(
+            t.determinism_of("fact", "colour", "PROJECT A"),
+            Determinism::Unwitnessed
+        );
+        assert_eq!(
+            t.determinism_of("other", "colour", "Project A"),
+            Determinism::Unwitnessed
+        );
+    }
+
+    #[test]
+    fn exact_conflicts_count_all_distinct_outputs_including_late_conflict() {
+        let mut t = Trace::new();
+        for value in ["blue", "blue", "green", "blue", "Green", "green", "red"] {
+            t.record("fact", "colour", "Project A", value);
+        }
+        assert_eq!(
+            t.determinism_of("fact", "colour", "Project A"),
+            Determinism::Divergent {
+                distinct_outputs: 4,
             }
         );
     }
