@@ -62,7 +62,7 @@ dependencies = [
 [[package]]
 name = "boost"
 version = "0.1.1"
-source = "git+https://github.com/webfold-ai/boost?tag=v0.1.1#517bfa1a2f877371aea1b7f7051110f50a11bb2e"
+source = "git+https://github.com/webfold-ai/boost?rev=44076892c0be3620babe46c0f1f7c02fe38ab7c1#44076892c0be3620babe46c0f1f7c02fe38ab7c1"
 dependencies = [
  "apeiron",
  "rayon",
