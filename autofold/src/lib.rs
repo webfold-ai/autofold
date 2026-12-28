@@ -34,9 +34,8 @@
 //! probabilities)**, never both, and the GBM is never asked to cover a request the guard didn't
 //! already vouch for.
 
-
 use boost::{
-    apply_quantile_edges, bin_dataset_parallel, fit_quantile_edges, train_gbm_multiclass,
+    bin_dataset_parallel, fit_quantile_edges, quantile_edge_bin, train_gbm_multiclass,
     MulticlassGbmModel,
 };
 use guardfold::guard::{fnv1a32, Guard, Sketch};
@@ -330,7 +329,7 @@ fn predict_probs(
 ) -> Vec<f64> {
     let feat = witnessed_features(text, n_buckets, vocabulary);
     let row_bins: Vec<u32> = (0..n_buckets)
-        .map(|j| apply_quantile_edges(&[feat[j]], &edges[j])[0])
+        .map(|j| quantile_edge_bin(feat[j], &edges[j]))
         .collect();
     model.predict_proba_row(&row_bins)
 }
@@ -551,7 +550,8 @@ impl AutoUnit {
         if pos + model_len > bytes.len() {
             return Err("AutoUnit::from_bytes: truncated model bytes".to_string());
         }
-        let model = MulticlassGbmModel::from_bytes(&bytes[pos..pos + model_len]).map_err(|e| e.to_string())?;
+        let model = MulticlassGbmModel::from_bytes(&bytes[pos..pos + model_len])
+            .map_err(|e| e.to_string())?;
         pos += model_len;
 
         let n_edge_cols = read_u32(bytes, &mut pos)? as usize;
@@ -845,5 +845,66 @@ mod tests {
         };
         let unit = AutoUnit::distill(&ticket_witnesses(), &cfg).unwrap();
         assert!(unit.holdout_accuracy().is_some());
+    }
+}
+
+#[cfg(test)]
+mod inference_exact_tests {
+    use super::*;
+
+    #[test]
+    fn inference_keeps_guard_and_reference_probability_bits() {
+        let examples: Vec<Witness> = [
+            "red apple",
+            "blue plum",
+            "red pear",
+            "blue berry",
+            "red apple ripe",
+            "blue plum ripe",
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, text)| Witness {
+            text: text.to_owned(),
+            class: i % 2,
+        })
+        .collect();
+        let cfg = DistillConfig {
+            n_rounds: 8,
+            ..DistillConfig::default()
+        };
+        let unit = AutoUnit::distill(&examples, &cfg).expect("synthetic model");
+        for text in [
+            "red apple",
+            "blue plum",
+            "red apple apple",
+            "BLUE PLUM!",
+            "漢字",
+            "unrelated outdoor building",
+            "",
+        ] {
+            let reference_admits = unit.guard.admits(&Sketch::of(text));
+            let actual = unit.probabilities(text);
+            assert_eq!(actual.is_some(), reference_admits);
+            if reference_admits {
+                let feat = witnessed_features(text, unit.n_buckets, &unit.vocabulary);
+                let row_bins: Vec<u32> = (0..unit.n_buckets)
+                    .map(|j| boost::apply_quantile_edges(&[feat[j]], &unit.edges[j])[0])
+                    .collect();
+                let scores = unit.model.predict_row(&row_bins);
+                let m = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                let exps: Vec<f64> = scores.iter().map(|&score| (score - m).exp()).collect();
+                let sum: f64 = exps.iter().sum();
+                let reference: Vec<u64> = exps.iter().map(|&exp| (exp / sum).to_bits()).collect();
+                assert_eq!(
+                    actual
+                        .expect("admitted")
+                        .iter()
+                        .map(|v| v.to_bits())
+                        .collect::<Vec<_>>(),
+                    reference
+                );
+            }
+        }
     }
 }
