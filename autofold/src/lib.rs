@@ -68,6 +68,8 @@ pub mod trace;
 pub mod transcript;
 pub mod tune;
 pub mod witness;
+#[cfg(test)]
+mod correctness_heldout;
 
 pub use dual::{ConsensusVerdict, DualConfig, DualEngine, OrderReaders};
 
@@ -138,6 +140,49 @@ pub fn featurize(text: &str, n_buckets: usize) -> Vec<f64> {
     counts
 }
 
+
+/// The guard already stores full word hashes; retain the corresponding fit vocabulary.
+/// A token's modulo bucket is only evidence if its full hash occurred in the fit set.
+/// This does not assert cryptographic token identity or OOD guarantees.
+fn witnessed_vocabulary(sketches: &[Sketch]) -> Vec<u32> {
+    let mut words: Vec<u32> = sketches.iter().flat_map(|s| s.hashes().iter().copied()).collect();
+    words.sort_unstable();
+    words.dedup();
+    words
+}
+
+/// Recover the fit vocabulary from the documented Guard wire representation.
+/// The artifact remains byte-compatible; legacy valid units gain the same
+/// conservative unknown-word feature handling without adding stored labels.
+fn vocabulary_from_guard_bytes(bytes: &[u8]) -> Result<Vec<u32>, String> {
+    let n = u32::from_le_bytes(bytes.get(..4).ok_or("guard vocabulary: missing count")?
+        .try_into().map_err(|_| "guard vocabulary: invalid count")?) as usize;
+    let mut pos = 4usize;
+    let mut words = Vec::new();
+    for _ in 0..n {
+        let (sketch, used) = Sketch::from_bytes(bytes.get(pos..).ok_or("guard vocabulary: truncated sketch")?)?;
+        pos = pos.checked_add(used).ok_or("guard vocabulary: length overflow")?;
+        words.extend_from_slice(sketch.hashes());
+    }
+    if bytes.len().checked_sub(pos) != Some(12) {
+        return Err("guard vocabulary: unexpected threshold/alpha tail".into());
+    }
+    words.sort_unstable();
+    words.dedup();
+    Ok(words)
+}
+
+fn witnessed_features(text: &str, n_buckets: usize, vocabulary: &[u32]) -> Vec<f64> {
+    let mut counts = vec![0.0f64; n_buckets];
+    for w in guard::words(text) {
+        let hash = fnv1a32(w.as_bytes());
+        if vocabulary.binary_search(&hash).is_ok() {
+            counts[(hash as usize) % n_buckets] += 1.0;
+        }
+    }
+    counts
+}
+
 /// Where [`AutoUnit::distill`] cuts a witness set into fit and holdout portions: everything before
 /// the returned index is fitted on, everything from it is held back.
 ///
@@ -181,6 +226,7 @@ pub struct AutoUnit {
     model: MulticlassGbmModel,
     edges: Vec<Vec<f64>>,
     n_buckets: usize,
+    vocabulary: Vec<u32>,
     /// `Some(accuracy)` if a holdout check ran and passed; `None` if `holdout_frac == 0.0`.
     holdout_accuracy: Option<f64>,
 }
@@ -280,8 +326,9 @@ fn predict_probs(
     edges: &[Vec<f64>],
     text: &str,
     n_buckets: usize,
+    vocabulary: &[u32],
 ) -> Vec<f64> {
-    let feat = featurize(text, n_buckets);
+    let feat = witnessed_features(text, n_buckets, vocabulary);
     let row_bins: Vec<u32> = (0..n_buckets)
         .map(|j| apply_quantile_edges(&[feat[j]], &edges[j])[0])
         .collect();
@@ -322,10 +369,12 @@ impl AutoUnit {
             let (fit_set, held_set) = witnesses.split_at(cut);
             let fit_refs: Vec<&Witness> = fit_set.iter().collect();
             let (model, edges) = train_multiclass(&fit_refs, n_classes, cfg);
+            let fit_sketches: Vec<_> = fit_set.iter().map(|w| Sketch::of(&w.text)).collect();
+            let fit_vocabulary = witnessed_vocabulary(&fit_sketches);
             let correct = held_set
                 .iter()
                 .filter(|w| {
-                    argmax(&predict_probs(&model, &edges, &w.text, cfg.n_buckets)).0 == w.class
+                    argmax(&predict_probs(&model, &edges, &w.text, cfg.n_buckets, &fit_vocabulary)).0 == w.class
                 })
                 .count();
             let measured = correct as f64 / held_set.len() as f64;
@@ -345,6 +394,7 @@ impl AutoUnit {
         // Auto's own two-phase shape: the holdout split checks generalization, the shipped
         // artifact still uses all recorded evidence.
         let sketches: Vec<Sketch> = witnesses.iter().map(|w| Sketch::of(&w.text)).collect();
+        let vocabulary = witnessed_vocabulary(&sketches);
         let guard = Guard::calibrate(sketches, cfg.alpha_milli);
         let all_refs: Vec<&Witness> = witnesses.iter().collect();
         let (model, edges) = train_multiclass(&all_refs, n_classes, cfg);
@@ -354,6 +404,7 @@ impl AutoUnit {
             model,
             edges,
             n_buckets: cfg.n_buckets,
+            vocabulary,
             holdout_accuracy,
         })
     }
@@ -384,6 +435,7 @@ impl AutoUnit {
             &self.edges,
             text,
             self.n_buckets,
+            &self.vocabulary,
         ))
     }
 
@@ -490,7 +542,9 @@ impl AutoUnit {
         if pos + guard_len > bytes.len() {
             return Err("AutoUnit::from_bytes: truncated guard bytes".to_string());
         }
-        let guard = Guard::from_bytes(&bytes[pos..pos + guard_len])?;
+        let guard_bytes = &bytes[pos..pos + guard_len];
+        let guard = Guard::from_bytes(guard_bytes)?;
+        let vocabulary = vocabulary_from_guard_bytes(guard_bytes)?;
         pos += guard_len;
 
         let model_len = read_u32(bytes, &mut pos)? as usize;
@@ -535,6 +589,7 @@ impl AutoUnit {
             model,
             edges,
             n_buckets,
+            vocabulary,
             holdout_accuracy,
         })
     }
@@ -543,6 +598,34 @@ impl AutoUnit {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn unseen_full_hash_never_invents_a_fit_bucket() {
+        let known = "observed";
+        let vocabulary = witnessed_vocabulary(&[Sketch::of(known)]);
+        let unseen = (0..10_000).map(|i| format!("new{i}"))
+            .find(|w| fnv1a32(w.as_bytes()) != vocabulary[0]
+                && fnv1a32(w.as_bytes()) % 64 == vocabulary[0] % 64).unwrap();
+        assert_eq!(featurize(&unseen, 64), featurize(known, 64), "control: modulo alias");
+        assert_eq!(witnessed_features(&unseen, 64, &vocabulary), vec![0.; 64]);
+        assert_eq!(witnessed_features(&format!("{known} {unseen}"), 64, &vocabulary), featurize(known, 64));
+        let guard = Guard::calibrate(vec![Sketch::of(known)], 100);
+        assert_eq!(vocabulary_from_guard_bytes(&guard.to_bytes()).unwrap(), vocabulary);
+    }
+
+    #[test]
+    fn serialized_unit_recovers_witnessed_feature_basis_without_new_wire_bytes() {
+        let ws = refund_witnesses();
+        let unit = AutoUnit::distill(&ws, &DistillConfig::default()).unwrap();
+        let bytes = unit.to_bytes();
+        let restored = AutoUnit::from_bytes(&bytes).unwrap();
+        assert_eq!(restored.to_bytes(), bytes);
+        assert_eq!(restored.vocabulary, unit.vocabulary);
+        for text in ["please track my order 9981 for me", "I need a refund for order 9981"] {
+            assert_eq!(unit.probabilities(text), restored.probabilities(text));
+        }
+    }
 
     /// A realistic tool-routing witness set: "is this a refund request" (a discrete agent
     /// decision an LLM would otherwise be re-asked to make on every near-identical phrasing).

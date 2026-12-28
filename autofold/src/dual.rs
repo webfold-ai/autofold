@@ -8,11 +8,11 @@
 //! * **B/U ACCUM**  — CountLM suffix filtration over the same encoded text.
 //!   Byte-level domain structure.
 //! * **B MAP**      — GBM trigram hash on the encoded text. Explicit patterns.
-//! * **Consensus**  — agree = certain, disagree = flagged.
+//! * **Consensus**  — global guard and same-class witness evidence must admit;
+//!   only then may agreement be certain or disagreement be flagged.
 //!
-//! The codebook IS the shared encoding. CountLM and GBM read the same
-//! encoded representation through different applicatives. When the codebook
-//! covers the data patterns, accuracy converges to 100% — the δS=0 floor.
+//! Agreement alone is not class evidence or an OOD guarantee. Unseen words
+//! contribute no invented codebook coordinate.
 //!
 //! ## Grounding
 //! * `UniversalEncoding.universal_encoding` — one Term, meaning = applicative.
@@ -24,6 +24,7 @@
 use apeiron::learn::count::CountLM;
 
 use crate::{AutoUnit, Decision, DistillConfig, Witness};
+use guardfold::guard::{Guard, Sketch};
 
 const DEFAULT_ORDERS: [usize; 4] = [3, 4, 5, 6];
 const DEFAULT_CODEBOOK_K: usize = 256;
@@ -184,12 +185,11 @@ fn codebook_histogram(
         return hist;
     }
     for word in &tokens {
-        let c = word_map.get(word).copied().unwrap_or_else(|| {
-            // OOV: hash to a bucket
-            use guardfold::guard::fnv1a32;
-            (fnv1a32(word.as_bytes()) as usize) % k
-        });
-        hist[c] += 1.0;
+        // An unseen word has no fitted codebook coordinate. Do not invent
+        // evidence by hashing it into an unrelated learned centroid.
+        if let Some(&c) = word_map.get(word) {
+            hist[c] += 1.0;
+        }
     }
     let n = tokens.len() as f64;
     for x in &mut hist {
@@ -352,6 +352,8 @@ impl RidgeClassifier {
 pub struct DualEngine {
     readers: Vec<OrderReaders>,
     auto_unit: AutoUnit,
+    /// Additional same-class witness evidence, never a replacement for the global guard.
+    class_guards: Vec<Guard>,
     n_classes: usize,
     /// NB face: Lloyd codebook centroids (learned from sampled word patches)
     #[allow(dead_code)]
@@ -364,6 +366,12 @@ pub struct DualEngine {
     k: usize,
 }
 
+fn class_guards(witnesses: &[Witness], n_classes: usize, alpha_milli: u32) -> Vec<Guard> {
+    let mut classes = vec![Vec::new(); n_classes];
+    for w in witnesses { classes[w.class].push(Sketch::of(&w.text)); }
+    classes.into_iter().map(|class| Guard::calibrate(class, alpha_milli)).collect()
+}
+
 impl DualEngine {
     pub fn distill(
         witnesses: &[Witness],
@@ -371,7 +379,9 @@ impl DualEngine {
         k: usize,
         gbm_cfg: &DistillConfig,
     ) -> Result<Self, crate::DistillError> {
+        let auto_unit = AutoUnit::distill(witnesses, gbm_cfg)?;
         let n_c = n_classes(witnesses);
+        let class_guards = class_guards(witnesses, n_c, gbm_cfg.alpha_milli);
 
         // NB face: Lloyd codebook (O(1) — fixed sample budget, not O(N))
         let centroids = build_codebook(witnesses, k);
@@ -394,8 +404,7 @@ impl DualEngine {
             });
         }
 
-        // B face: GBM
-        let auto_unit = AutoUnit::distill(witnesses, gbm_cfg)?;
+        // B face: the GBM and its global guard were fitted before the learned readers.
 
         // Combined classifier: codebook histogram + CountLM bpb → ridge
         // (TrainingCollapse.lean: the ridge head IS the forced unique minimizer)
@@ -425,6 +434,7 @@ impl DualEngine {
         Ok(DualEngine {
             readers,
             auto_unit,
+            class_guards,
             n_classes: n_c,
             centroids,
             word_map,
@@ -492,21 +502,24 @@ impl DualEngine {
     }
 
     pub fn decide(&self, text: &str) -> ConsensusVerdict {
+        // The original class-agnostic guard must admit first. Deopt cheaply
+        // without running the CountLM/readers when it refuses.
+        let gbm = match self.auto_unit.decide(text) {
+            Decision::FastPath { class, .. } => class,
+            Decision::Deopt => return ConsensusVerdict::Deopt,
+            Decision::Score { .. } | Decision::Noul { .. } => unreachable!("decide() returns Choice"),
+        };
+        // Agreement is not evidence if the proposed class has no local
+        // witnessed coverage. This independent check can only refuse.
+        let sketch = Sketch::of(text);
+        if !self.class_guards.get(gbm).is_some_and(|g| g.admits(&sketch)) {
+            return ConsensusVerdict::Deopt;
+        }
         let clm = self.accumulate(text);
-        match self.auto_unit.decide(text) {
-            Decision::FastPath { class: gbm, .. } if gbm == clm => ConsensusVerdict::Certain {
-                class: clm,
-                countlm_class: clm,
-                gbm_class: gbm,
-            },
-            Decision::FastPath { class: gbm, .. } => ConsensusVerdict::Flagged {
-                countlm_class: clm,
-                gbm_class: gbm,
-            },
-            Decision::Deopt => ConsensusVerdict::Deopt,
-            Decision::Score { .. } | Decision::Noul { .. } => unreachable!(
-                "AutoUnit::decide never returns Score/Noul; those come from decide_score/decide_noul"
-            ),
+        if gbm == clm {
+            ConsensusVerdict::Certain { class: clm, countlm_class: clm, gbm_class: gbm }
+        } else {
+            ConsensusVerdict::Flagged { countlm_class: clm, gbm_class: gbm }
         }
     }
 
@@ -525,7 +538,9 @@ impl DualEngine {
         k: usize,
         gbm_cfg: &DistillConfig,
     ) -> Result<Self, crate::DistillError> {
+        let auto_unit = AutoUnit::distill(witnesses, gbm_cfg)?;
         let n_c = n_classes(witnesses);
+        let class_guards = class_guards(witnesses, n_c, gbm_cfg.alpha_milli);
         let centroids = build_codebook(witnesses, k);
         let word_map = build_word_map(witnesses, &centroids, k, 50_000);
 
@@ -542,8 +557,6 @@ impl DualEngine {
                 bg,
             });
         }
-
-        let auto_unit = AutoUnit::distill(witnesses, gbm_cfg)?;
 
         // Ridge on codebook + countlm bpb (using climbmix background)
         let classifier = {
@@ -572,6 +585,7 @@ impl DualEngine {
         Ok(DualEngine {
             readers,
             auto_unit,
+            class_guards,
             n_classes: n_c,
             centroids,
             word_map,
@@ -662,11 +676,21 @@ mod tests {
     }
 
     #[test]
+    fn codebook_unseen_word_has_no_learned_coordinate() {
+        let words = std::collections::HashMap::from([("witnessed".to_string(), 1usize)]);
+        assert_eq!(codebook_histogram("unseen", &words, 3), vec![0., 0., 0.]);
+        assert_eq!(codebook_histogram("witnessed unseen", &words, 3), vec![0., 0.5, 0.]);
+    }
+
+    #[test]
     fn dual_engine_deopts_novel_request() {
         let ws = refund_witnesses();
         let engine = DualEngine::distill(&ws, &[3, 5], 16, &DistillConfig::default()).unwrap();
-        let v = engine.decide("I forgot my password, reset my account please");
-        assert_eq!(v, ConsensusVerdict::Deopt);
+        let text = "I forgot my password, reset my account please";
+        let sketch = Sketch::of(text);
+        assert!(engine.auto_unit.guard().admits(&sketch), "control: global guard is class agnostic");
+        assert!(engine.class_guards.iter().all(|guard| !guard.admits(&sketch)));
+        assert_eq!(engine.decide(text), ConsensusVerdict::Deopt);
     }
 
     #[test]
